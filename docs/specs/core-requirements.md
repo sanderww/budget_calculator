@@ -187,7 +187,7 @@ reported with the date of that point (the earliest one on a tie). It is shown ab
 
 ### 1.5a Compare where money goes
 
-Under the allocation, `compareDestinations` (`src/calc/compare.js`) values one amount `A` after `n` years (1–30) in five places, after tax, in future rand, using only assumptions other tabs own: bond rate and balance (Debt), fund/TFSA/RA/crypto returns and retirement tax rate (Retirement params), marginal rate (Investments), RA refund headroom and refund rate (RA tax summary), and TFSA room this tax year.
+Under the allocation, `compareDestinations` (`src/calc/compare.js`) values one amount `A` after `n` years (1–30) in six places, after tax, in future rand, using only assumptions other tabs own: bond rate and balance (Debt), fund/TFSA/RA/crypto returns and retirement tax rate (Retirement params), marginal rate and money market fund yield `ut_yield_pct` (Investments, 7% until entered), RA refund headroom and refund rate (RA tax summary), and TFSA room this tax year.
 
 ```
 bond          = A × (1 + bondRate/1200)^(12n)                    (omitted when no bond balance or rate)
@@ -196,11 +196,12 @@ RA            = A·(1+r_RA)^n·(1 − retirementTax) + refund·(1+r_TFSA)^n,
                 refund = min(A, RA headroom) × (headroomRefund / headroom)
 TFSA          = fits·(1+r_TFSA)^n + afterCgt(A − fits, r_TFSA),   fits = min(A, TFSA room)
 Discretionary = afterCgt(A, r_disc)          Crypto = afterCgt(A, r_crypto)
+Money market  = A × (1 + y × (1 − marginal))^n   (interest taxed as income every year; exemption ignored)
 annual return = (value / A)^(1/n) − 1
 TFSA room     = max(0, min(R 46,000 − this tax year's TFSA contributions, R 500,000 − lifetime))
 ```
 
-Rows are sorted by value. Flags carry what the number hides: guaranteed vs assumed return, RA locked until 55, refund or "no refund: over this year's limit", TFSA room, CGT on sale, volatility. The amount defaults to the allocation remainder (or R 10,000). It ranks the user's own assumptions and says it is not advice; it has no inputs of its own besides amount and horizon, and saves nothing.
+Rows are sorted by value. Flags carry what the number hides: guaranteed vs assumed return, RA locked until 55, refund or "no refund: over this year's limit", TFSA room, CGT on sale, interest taxed yearly / cash within days, volatility. The amount defaults to the allocation remainder (or R 10,000). It ranks the user's own assumptions and says it is not advice; it has no inputs of its own besides amount and horizon, and saves nothing.
 
 ---
 
@@ -208,13 +209,14 @@ Rows are sorted by value. Flags carry what the number hides: guaranteed vs assum
 
 ### 2.1 Domain Concepts
 
-Three fixed investment accounts:
+Four fixed investment accounts:
 
 | Account | Description |
 |---|---|
-| **Discretionary** | Standard brokerage / unit trust account. |
+| **Discretionary** | Standard brokerage / equity unit trust account (growth taxed as capital gains). |
 | **TFSA** | Tax-Free Savings Account (South African vehicle). |
 | **Crypto** | Cryptocurrency holdings. Also tracks total BTC held. |
+| **Unit Trust** | A money market unit trust used to park cash (e.g. 10X Money Market Fund). The unit price stays at about R 1; all growth is **interest**, paid out and reinvested, taxed as income — never CGT (§2.2a). |
 
 Each account has a **current market value** (entered manually) and a ledger of **transactions** (contributions made over time, each with a date, amount, and description).
 
@@ -324,6 +326,27 @@ Colour: emerald below 80%, amber at ≥ 80%, red at ≥ 100% (gain has crossed t
 
 **Help popover:** an info icon button beside the "Estimated tax (CGT)" label explains, in an accessible toggle popover (button with `aria-expanded`, Escape/outside click closes), that the figure is the worst-case estimate (everything sold at once, single R 50,000 exclusion); that the exclusion resets each SA tax year and applies to the gain rather than the amount sold; and how **tax-gain harvesting** (keeping each year's realised gain under R 50,000, selling and rebuying to reset base cost) can reduce or avoid CGT. Includes a "general info, not tax advice" disclaimer.
 
+### 2.2a Unit Trust (money market) metrics
+
+The Unit Trust card reuses Total Invested, Absolute Return (labelled **Interest earned**), Percentage Return, Annualized Return, the 6% savings benchmark and Net vs Savings from §2.2. Reinvested distributions are never counted as invested: Total Invested is only the ledger's deposits (withdrawals negative). On top of that (`calculateUnitTrustPerformance`, `src/calc/unit-trust.js`):
+
+```
+window start        = year-start snapshot date, else the first deposit date
+interest this year  = max(0, current value − snapshot value (0 if none) − deposits dated after the snapshot (all if none))
+exemption available = max(0, INTEREST_EXEMPTION_UNDER_65 − other interest per year)
+exemption left      = max(0, exemption available − interest this year)
+interest tax        = max(0, interest this year − exemption available) × marginal rate
+projection          = interest this year + current value × yield × days to tax-year end / 365   (only with a yield)
+bond saving         = Σ deposit × ((1 + bondRate/1200)^(days held / 30.4375) − 1)            (only with a bond)
+net vs bond         = interest earned − interest tax − bond saving
+```
+
+- `INTEREST_EXEMPTION_UNDER_65 = R 23,800` and `INTEREST_EXEMPTION_65_PLUS = R 34,500` live in `src/calc/sa-tax.js`. The exemption is shared with all of the user's interest, so "other interest per year" (bank savings) uses it first. Only the under-65 amount is applied today.
+- **Year-start snapshot:** when a new Unit Trust value is entered and the previous value was entered in an earlier tax year (tax years end on the last day of February), the previous value and its date become the snapshot, unless a newer snapshot already exists (`rollYearStart`). The card labels the window "Interest since <date>".
+- The bond line uses the Debt tab's `interest_rate` and `current_balance` (shown only when both are > 0); the bond saving is untaxed.
+- The figures are estimates, not the IT3(b). Fees (TER) and the 10X Class C ↔ Class A fee-free switch are not modelled: the value the user enters already reflects them.
+- Unit Trust is **not** part of the Retirement projection.
+
 ### 2.3 Crypto: Total BTC
 For the Crypto account only, track the total Bitcoin quantity:
 ```
@@ -333,11 +356,11 @@ Total BTC = sum of btc_value across all Crypto transactions
 ### 2.4 Transaction Rules
 
 - Each transaction belongs to exactly one account.
-- Transactions are displayed sorted by date descending (most recent first), in a ledger (see **Ledger**, §1.1) filtered by account (All, Discretionary, TFSA, Crypto), each filter showing its count and total contributed.
+- Transactions are displayed sorted by date descending (most recent first), in a ledger (see **Ledger**, §1.1) filtered by account (All, Discretionary, TFSA, Crypto, Unit Trust), each filter showing its count and total contributed.
 - BTC quantity is only relevant for Crypto transactions; it is not applicable to other account types. Moving a transaction away from Crypto clears its BTC quantity.
-- Account colours are the same everywhere: the ledger's account chip uses the History donut colours (Discretionary indigo `#6366f1`, TFSA emerald `#10b981`, Crypto amber `#f59e0b`).
-- Quick-add: `tfsa`, `crypto`/`btc` and `disc`/`discretionary` pick the account (default Discretionary); a number followed by `btc` is the BTC quantity, not the rand amount, and makes the row Crypto unless another account is named. A line without a date is dated today.
-- The investments CSV layout is unchanged.
+- Account colours are the same everywhere: the ledger's account chip uses the History donut colours (Discretionary indigo `#6366f1`, TFSA emerald `#10b981`, Crypto amber `#f59e0b`, Unit Trust teal `#14b8a6`).
+- Quick-add: `tfsa`, `crypto`/`btc`, `disc`/`discretionary` and `ut`/`unit`/`unittrust`/`mmf` (Unit Trust) pick the account (default Discretionary); a number followed by `btc` is the BTC quantity, not the rand amount, and makes the row Crypto unless another account is named. A line without a date is dated today.
+- The investments CSV gains the account type `Unit Trust` and one optional row `year_start_value,<account>,<value>,<ISO date>` (the snapshot, §2.2a). A Unit Trust `current_value` row is written only once a value or date exists, so older files round-trip byte-for-byte.
 
 ---
 
@@ -653,10 +676,11 @@ Give the user a year-by-year view of capital deployed — how much went toward d
 |---|---|
 | **Year** | Derived from transaction/repayment dates |
 | **Debt Repaid** | Sum of extra mortgage repayments for that year |
-| **Investments Total** | Sum of all investment transaction amounts for that year (TFSA + Discretionary + Crypto) |
+| **Investments Total** | Sum of all investment transaction amounts for that year (TFSA + Discretionary + Crypto + Unit Trust) |
 | **TFSA** | Sum of TFSA-type investment transactions for that year |
 | **Discretionary** | Sum of Discretionary-type investment transactions for that year |
 | **Crypto** | Sum of Crypto-type investment transactions for that year |
+| **Unit Trust** | Sum of Unit Trust-type investment transactions for that year |
 | **RA** | Sum of RA contributions for that year, kept separate from the Investments Total |
 
 ### 6.3 Rules
@@ -668,10 +692,10 @@ Give the user a year-by-year view of capital deployed — how much went toward d
 
 ### 6.4 Charts
 
-Two ApexCharts visualisations accompany the table. Both use one shared category list — **Debt Repaid, Discretionary, TFSA, RA, Crypto** — so colours and labels are consistent across the table, the pie, and the timeline.
+Two ApexCharts visualisations accompany the table. Both use one shared category list — **Debt Repaid, Discretionary, TFSA, RA, Crypto, Unit Trust** — so colours and labels are consistent across the table, the pie, and the timeline.
 
 - **Total Allocated by Category** — a donut of all-years grand totals per category; zero-total categories are omitted and the centre shows the overall total.
-- **Allocation Timeline** — a per-year stacked bar chart, stacked by the same five categories; categories with no positive year are omitted.
+- **Allocation Timeline** — a per-year stacked bar chart, stacked by the same six categories; categories with no positive year are omitted.
 
 ---
 
@@ -685,7 +709,7 @@ Answer the three questions no single tab answers: *where do I stand in total*, *
 
 ```
 assets    = total Budget provisions (only when "Include provisions" is on)
-            + Discretionary + TFSA + Crypto (Investments current values)
+            + Discretionary + TFSA + Crypto + Unit Trust (Investments current values; Unit Trust listed only when > 0)
             + RA (actual value, else the contributions estimate) + home value (optional)
 owed      = bond balance (Debt current_balance)
 net worth = assets − owed
@@ -700,14 +724,14 @@ Every balance carries the date it was last entered (`currentValueDates`, RA `cur
 
 | Lens | Groups |
 |---|---|
-| Asset type | Provisions (cash) · Funds (Discretionary + TFSA) · Retirement annuity · Crypto · Home equity |
-| Access | Within days (provisions, Discretionary, crypto) · Within days but TFSA allowance lost (TFSA) · RA savings pot · RA from 55 · Home |
-| Tax treatment | Taxable growth (provisions, Discretionary, crypto) · Tax-free (TFSA) · Tax-deferred (RA) · Home |
+| Asset type | Cash (provisions, money market) · Funds (Discretionary + TFSA) · Retirement annuity · Crypto · Home equity |
+| Access | Within days (provisions, money market, Discretionary, crypto) · Within days but TFSA allowance lost (TFSA) · RA savings pot · RA from 55 · Home |
+| Tax treatment | Taxable growth (provisions, money market, Discretionary, crypto) · Tax-free (TFSA) · Tax-deferred (RA) · Home |
 | Currency | Rand · Offshore funds · Crypto (dollar-priced) · Home |
 
 - RA savings pot = (RA − min(vested balance, RA)) × 33% (the two-pot split used by the Retirement module); the rest is "from 55".
 - Offshore funds = Discretionary × `offshore_discretionary_pct` + TFSA × `offshore_tfsa_pct`. The RA's offshore share is not tracked and counts as rand.
-- **Targets** (optional, Asset type lens, investable assets only): `mix_target_<cash|funds|ra|crypto>` in % (`cash` is the Provisions group). Drift = share − target in points; a drift of ≥ 2 points is called out with the rand gap (`|drift| × investable total`).
+- **Targets** (optional, Asset type lens, investable assets only): `mix_target_<cash|funds|ra|crypto>` in % (`cash` is the Provisions + money market group). Drift = share − target in points; a drift of ≥ 2 points is called out with the rand gap (`|drift| × investable total`).
 
 ### 6a.4 Next steps
 
@@ -794,6 +818,7 @@ savings rate          = saved / ra_annual_remuneration × 100      (none without
 | R46 | Balances record when they were entered: the 4th column of the Investments and RA `current_value` rows and of the Budget `savings` row, and the private key `current_balance_asof` for the bond. Editing a value sets today's date. Files without dates load unchanged and round-trip byte-for-byte. |
 | R47 | The CGT annual exclusion (R 50,000 from 2026/27), the 40% inclusion rate and the TFSA annual (R 46,000) and lifetime (R 500,000) caps are defined once in `src/calc/sa-tax.js`; the Investments CGT estimate, bar and help text, the Retirement constants, the Overview and the comparison all use them. |
 | R48 | Opening the page with `?sample` starts it in sample-data mode before anything loads (functional §8). |
+| R49 | The **Unit Trust** (money market) account's growth is interest income: its card shows interest earned, interest this tax year against the shared R 23,800 interest exemption, and interest tax at the marginal rate — never CGT. Reinvested interest never counts as invested. It counts as cash (within days, taxable, rand) on the Overview, has its own History column and comparison row, and is not part of the Retirement projection (§2.2a). Its private config keys are `ut_yield_pct` and `ut_other_interest_annual`. |
 
 ---
 
@@ -805,7 +830,7 @@ Live data lives under `db/`:
 
 - `db/transactions/{budget,ra,investments,debt}.csv` — date-stamped rows and `current_value` snapshots. All gitignored.
 - `db/config.public.json` — generic modelling assumptions (return rates, CPI, withdrawal rate, etc.). Tracked in git.
-- `db/config.private.json` — personal data (DOB, balances) and personal assumptions (tax rates, scenario toggles). Gitignored. Values are scalars except `ret_scenarios`, an array of pinned retirement scenarios (§5.5b). Private keys added for the Overview (2026-11): `networth_home_value`, `overview_target_monthly_income`, `mix_target_cash`, `mix_target_funds`, `mix_target_ra`, `mix_target_crypto` (§6a) and `current_balance_asof` (R46). Private keys added in the 2026-10 UX redesign: `budget_min_buffer` (§1.6), `budget_alloc_available`, `budget_alloc_mortgage_pct`, `budget_alloc_etf_pct` (§1.5) and `ret_scenarios` (§5.5b); none of them is in `PUBLIC_PARAMS`.
+- `db/config.private.json` — personal data (DOB, balances) and personal assumptions (tax rates, scenario toggles). Gitignored. Values are scalars except `ret_scenarios`, an array of pinned retirement scenarios (§5.5b). Private keys added for the Overview (2026-11): `networth_home_value`, `overview_target_monthly_income`, `mix_target_cash`, `mix_target_funds`, `mix_target_ra`, `mix_target_crypto` (§6a) and `current_balance_asof` (R46). Private keys added in the 2026-10 UX redesign: `budget_min_buffer` (§1.6), `budget_alloc_available`, `budget_alloc_mortgage_pct`, `budget_alloc_etf_pct` (§1.5) and `ret_scenarios` (§5.5b); for the Unit Trust card (2026-12): `ut_yield_pct` and `ut_other_interest_annual` (§2.2a); none of them is in `PUBLIC_PARAMS`.
 
 Test mode mirrors the same layout under `db/test/`. Sample seed data lives under `db/examples/`.
 

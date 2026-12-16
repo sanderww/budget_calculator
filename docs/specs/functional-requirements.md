@@ -27,8 +27,8 @@ Styling is a committed static Tailwind CSS v3 build (`src/styles/tailwind.css`, 
 The first tab, shown on page load (`#overview-content`, controller `src/app/overview.js`, maths in `src/calc/overview.js`). It replaces the former header KPI strip: Net savings now / on a date stay on the Budget tab's Financial Summary, "Debt-free by" stays on the Debt tab's Projection Results, and the Investments portfolio total is now part of net worth. The tab shows only figures no other tab shows. Layout: a two-column **Net worth** card on the left; **Next steps**, **Retirement income** and **Savings rate** cards stacked on the right (one column on mobile). Rendered on every visit to the tab and at the end of every `loadAll()`.
 
 **Net worth card**
-- Big figure: `buildBalanceSheet(...)` net worth = total Budget provisions (only while **Include provisions** is ticked) + Discretionary + TFSA + Crypto current values (Investments) + RA value (RA actual value, else the contributions estimate) + home value − bond balance (`current_balance`, Debt). Budget's Current Savings balance and Budget debts are never counted: they are the day-to-day pot the Budget tab plans. Red when negative. Under it, `Assets R … (incl. provisions R …) − bond R …` (the provisions part only when counted; a zero bond is omitted).
-- **Include provisions** checkbox (`#ov-include-provisions`, beside "Include home equity"): shown only when the Budget provisions total is above zero; ticked by default. Ticked, the provisions total is an asset row "Provisions" (Asset type group "Provisions (cash)"; within days; taxable; rand). Unticked, it is left out of net worth, the mix and the balances list. The choice is a per-browser `localStorage` convenience (`overview.includeProvisions`), not data; changing it re-renders the net worth card and the next steps.
+- Big figure: `buildBalanceSheet(...)` net worth = total Budget provisions (only while **Include provisions** is ticked) + Discretionary + TFSA + Crypto + Unit Trust current values (Investments; Unit Trust listed only when above zero) + RA value (RA actual value, else the contributions estimate) + home value − bond balance (`current_balance`, Debt). Budget's Current Savings balance and Budget debts are never counted: they are the day-to-day pot the Budget tab plans. Red when negative. Under it, `Assets R … (incl. provisions R …) − bond R …` (the provisions part only when counted; a zero bond is omitted).
+- **Include provisions** checkbox (`#ov-include-provisions`, beside "Include home equity"): shown only when the Budget provisions total is above zero; ticked by default. Ticked, the provisions total is an asset row "Provisions" (Asset type group "Cash (provisions, money market)"; within days; taxable; rand). The Unit Trust (money market) value falls in the same groups. Unticked, it is left out of net worth, the mix and the balances list. The choice is a per-browser `localStorage` convenience (`overview.includeProvisions`), not data; changing it re-renders the net worth card and the next steps.
 - **Home value today (optional)** — formatted amount input saved as private config key `networth_home_value`; blank removes the key and leaves the home out. It is independent of the Retirement tab's "house sale" scenario value.
 - **Lens buttons** (`.ov-lens-btn`, `aria-pressed`): Asset type · Access · Tax treatment · Currency. The chosen lens and the "Include home equity" checkbox are per-browser conveniences in `localStorage` (`overview.lens`, `overview.includeHome`), not data. The checkbox appears only when a home value is set; home equity = max(0, home value − bond).
 - Each lens regroups the same rands (`groupHoldings`, core §6a): a one-line question with the total, a stacked bar (`#ov-mix-bar`, one coloured segment per group), and a table (Group · Amount · Share).
@@ -142,11 +142,11 @@ Compact subsection inside the right-column Financial Summary card (no longer a s
   - **Leftover** row appears only when it is not zero.
 - **Shortfall**: if available money is below the savings target, the remainder amounts show as zero and `#allocation-note` states how much the available money is short.
 
-**Compare where money goes** (`#compare-panel`, a `<details>` disclosure under the allocation, closed by default) ranks five destinations for one amount with `compareDestinations` (core §1.5a):
+**Compare where money goes** (`#compare-panel`, a `<details>` disclosure under the allocation, closed by default) ranks six destinations for one amount with `compareDestinations` (core §1.5a):
 - **Amount** (`#compare-amount`, formatted amount input, not saved): blank follows this month's allocation remainder (available money − required savings), or R 10,000 when there is none; the placeholder shows that default.
 - **Horizon** (`#compare-years`, range 1–30 years, default 10, not saved; label `#compare-years-label`).
 - **Headline** (`#compare-headline`): "After N years, R X grows most as <first>: R V, R D ahead of <second>."
-- **List** (`#compare-list`): one row per destination, highest after-tax value first — name, value, after-tax return per year, a bar scaled to the top value with a dashed mark at the amount put in, and flags (e.g. `Guaranteed 11.25%`, `Locked until 55`, `Refund R 4,100`, `Only R 21,000 fits this tax year`, `CGT on sale`, `Assumed 0%`, `Most volatile`). The bond row is left out when the Debt tab has no balance or rate.
+- **List** (`#compare-list`): one row per destination, highest after-tax value first — name, value, after-tax return per year, a bar scaled to the top value with a dashed mark at the amount put in, and flags (e.g. `Guaranteed 11.25%`, `Locked until 55`, `Refund R 4,100`, `Only R 21,000 fits this tax year`, `CGT on sale`, `Interest taxed yearly`, `Cash within days`, `Assumed 0%`, `Most volatile`). The **Money market unit trust** row uses the Unit Trust card's fund yield (`ut_yield_pct`, 7% until one is entered) with interest taxed at the marginal rate each year. The bond row is left out when the Debt tab has no balance or rate.
 - **Assumptions line** (`#compare-assumptions`) names every figure used and the tab it comes from; the panel has no assumption inputs of its own. It ends: "It compares your own assumptions; it is not advice."
 - Re-rendered on every allocation change, amount or horizon input, and each time the Budget tab is shown.
 
@@ -192,11 +192,14 @@ Legend at bottom centre. Headline above the chart in plain language: `Save R X,X
 
 ### 2.1 Portfolio Accounts
 
-Three fixed account types:
+Four fixed account types:
 
 - **Discretionary**
 - **TFSA** (Tax-Free Savings Account)
 - **Crypto**
+- **Unit Trust** (money market, parked cash; §2.1a)
+
+The Portfolio Performance grid is one column on phones, two from 768px and four from 1280px.
 
 Each account displays:
 
@@ -233,20 +236,34 @@ For the Crypto account specifically:
 
 - **Total BTC** — sum of all `cryptoValue` fields across Crypto transactions.
 
+### 2.1a Unit Trust card (money market)
+
+Rendered by `renderUnitTrustCard()` in `src/app/investments.js` from `calculateUnitTrustPerformance` (core §2.2a) on every performance update. Headed **Unit Trust** with a "Money market" tag. Ids use `unittrust` / `ut-`.
+
+- **Inputs:** **Current Value** (`#val-unittrust`, formatted amount input; saved in `investments.csv` with today's date), **Fund yield (%)** (`#ut-yield`, private config `ut_yield_pct`; blank removes the key) and **Other interest / yr** (`#ut-other-interest`, private config `ut_other_interest_annual`; blank removes the key). The marginal rate is the Discretionary card's `marginal_rate`.
+- **Top block** (shared performance panel): Invested (`#inv-unittrust`, deposits only), **Interest earned** (`#gain-money-unittrust`), Gain % (`#gain-unittrust`), Annualized (`#ann-unittrust`), 6% savings would be (`#savings-gain-unittrust`), Net vs savings (`#net-savings-unittrust`).
+- **vs paying into bond (<rate>%, tax-free)** (`#ut-bond-row`, `#ut-net-bond`): interest earned − interest tax − what the same deposits would have saved on the bond. Hidden unless the Debt tab has a balance and a rate; green when ≥ 0, red when < 0.
+- **Interest since <date>** (`#ut-window-start`, `#ut-interest-year`): this tax year's interest, from the year-start snapshot (or the first deposit). An info popover (`#ut-help`) explains that the growth is interest taxed as income (not CGT), that the R 23,800 exemption is shared with all interest, that 10X sends an IT3(b) with the exact figure, and that this is an estimate, not tax advice.
+- **Interest exemption bar** (`#ut-excl-bar`): fills with the exemption used (other interest + this year's Unit Trust interest), emerald below 80%, amber from 80%, red at 100%; below it `<pct>% of interest exemption` and `R <left> left`.
+- **Estimated interest tax** (`#tax-unittrust`): negative red amount when > 0, else `R 0.00`.
+- **Projection** (`#ut-projection`): "On track for R X interest and R Y tax this tax year (at Z% yield)". Hidden until a fund yield is entered.
+- **Year-start snapshot:** the first Unit Trust value typed in a new tax year first stores the previous value and its date as `year_start_value` (`rollYearStart`), so this year's interest is measured from it.
+- No CGT line and no CGT bar on this card.
+
 ### 2.2 Transactions ledger (UX-4.2)
 
 The **Transactions** card is a ledger built on the shared `createLedger` (§1.2) over `investmentData.transactions`, each row grouped by its account. Storage and the CSV layout (§7.1) are unchanged; parse → generate reproduces an investments CSV byte-for-byte.
 
 - **Columns:** **Date** · **Description** · **Amount** · **Account** · **BTC** · delete. The header row (`#transaction-head`, `aria-hidden`) is shown from 640px; on phones each row stacks (account chip, date and delete; description; amount and BTC). Every row carries `data-id`; inputs carry `data-field`.
-- **Account chip:** a real `<select>` (`aria-label` "Account", options Discretionary, TFSA, Crypto) styled as a rounded chip (`.account-chip`). The ledger keeps its `data-value` equal to the selected account, and `app.css` colours the chip's border and dot with the History donut colours (`HISTORY_CATEGORIES` in `src/charts/chart_history.js`): Discretionary `#6366f1`, TFSA `#10b981`, Crypto `#f59e0b`.
+- **Account chip:** a real `<select>` (`aria-label` "Account", options Discretionary, TFSA, Crypto, Unit Trust) styled as a rounded chip (`.account-chip`). The ledger keeps its `data-value` equal to the selected account, and `app.css` colours the chip's border and dot with the History donut colours (`HISTORY_CATEGORIES` in `src/charts/chart_history.js`): Discretionary `#6366f1`, TFSA `#10b981`, Crypto `#f59e0b`, Unit Trust `#14b8a6`.
 - **BTC:** a number input (`aria-label` "BTC quantity") shown only on Crypto rows; other rows have an empty cell. Changing a row's account swaps the cell in place, and changing it away from Crypto clears the row's `cryptoValue`.
 - **Order:** newest first (`sortByDateThenIdDesc`: date descending, then creation order descending). Edits do not re-sort; the next full render does.
-- **Filters:** **All** · **Discretionary** · **TFSA** · **Crypto**, each chip showing its count and total contributed, e.g. *TFSA (3) · R 12,000* (whole rand). Real buttons with `aria-pressed`; the choice is remembered per browser in `localStorage` (`investments.accountFilter`) and is not written to config.
+- **Filters:** **All** · **Discretionary** · **TFSA** · **Crypto** · **Unit Trust**, each chip showing its count and total contributed, e.g. *TFSA (3) · R 12,000* (whole rand). Real buttons with `aria-pressed`; the choice is remembered per browser in `localStorage` (`investments.accountFilter`) and is not written to config.
 - **Footer:** *Total contributed R x* on All, or *TFSA contributed R x* for the selected account.
 - **Edits** write straight to the transaction (amounts as numbers via `bindAmountInput`) and update the chips, the footer, the per-account performance panels (§2.1), the TFSA cap bar and the Total BTC figure, then auto-save. The History tab re-reads the transactions when it is shown.
 - **Quick-add:** a text field above the table (*Add a transaction — e.g. "tfsa etf 3000" or "luno 0.012 btc 6k"*), with a visually hidden label and a live preview line: *Will add **Crypto** · **Luno** · **R 6,000.00** · **0.012 BTC** on **2026-10-15***. Parsing is `parseInvestmentQuickAdd(text)` in `src/lib/quick-add.js`, on top of `parseQuickAddTokens`:
   1. A number followed by `btc` (for example `0.012 btc`) is the BTC quantity, not the rand amount.
-  2. **Account keyword** (case-insensitive): `tfsa` → TFSA; `crypto` or `btc` → Crypto; `disc` or `discretionary` → Discretionary. Without a keyword the account is Crypto when a BTC quantity was typed, else Discretionary. An explicit TFSA/Discretionary keyword wins over a BTC quantity, which is then dropped (BTC belongs to Crypto rows only).
+  2. **Account keyword** (case-insensitive): `tfsa` → TFSA; `crypto` or `btc` → Crypto; `disc` or `discretionary` → Discretionary; `ut`, `unit`, `unittrust` or `mmf` → Unit Trust (e.g. `mmf 10x deposit 10000`). Without a keyword the account is Crypto when a BTC quantity was typed, else Discretionary. An explicit TFSA/Discretionary keyword wins over a BTC quantity, which is then dropped (BTC belongs to Crypto rows only).
   3. **Date:** `YYYY-MM-DD` or `<month> YYYY`; **today** when none is typed (transactions record what already happened).
   4. **Amount** and **description** as in §1.3. Both are required; the preview says which is missing.
   **Enter** adds the row, clears the field and auto-saves; if the current filter hides the new row, the filter switches to All. **Enter on an empty field** adds a blank Discretionary row dated today and focuses its description. There is no **+ Add** button.
@@ -517,10 +534,11 @@ Aggregates all financial activity by year in a summary table, plus two charts.
 |---|---|
 | Year | Extracted from transaction/repayment dates |
 | Debt Repaid | Sum of extra debt repayments for that year |
-| Investments Total | Sum of all investment transaction amounts for that year (TFSA + Discretionary + Crypto) |
+| Investments Total | Sum of all investment transaction amounts for that year (TFSA + Discretionary + Crypto + Unit Trust) |
 | TFSA | Investment transactions of type TFSA for that year |
 | Discretionary | Investment transactions of type Discretionary for that year |
 | Crypto | Investment transactions of type Crypto for that year |
+| Unit Trust | Investment transactions of type Unit Trust for that year |
 | RA | Sum of RA contributions for that year — kept separate from the Investments Total |
 
 - A totals row sums all columns.
@@ -529,8 +547,8 @@ Aggregates all financial activity by year in a summary table, plus two charts.
 
 **Charts** — both rendered with ApexCharts (the app's existing chart library) and driven by a single shared category list so colours and labels stay in sync between the two and the table:
 
-- **Total Allocated by Category** — a donut showing the grand total across all years per category: Debt Repaid, Discretionary, TFSA, RA, Crypto. Categories with a zero total are omitted; the centre shows the combined total.
-- **Allocation Timeline** — a stacked bar chart, one bar per year, stacked by the same five categories. Categories with no positive value in any year are omitted from the series.
+- **Total Allocated by Category** — a donut showing the grand total across all years per category: Debt Repaid, Discretionary, TFSA, RA, Crypto, Unit Trust (teal `#14b8a6`). Categories with a zero total are omitted; the centre shows the combined total.
+- **Allocation Timeline** — a stacked bar chart, one bar per year, stacked by the same six categories. Categories with no positive value in any year are omitted from the series.
 
 When there is no activity at all, both charts show an explanatory placeholder instead.
 
@@ -558,10 +576,12 @@ costfuturecost,<description>,<amount>,<date>
 Date,Description,amount,account type,crypto_value
 <DD-MM-YYYY>,<description>,<amount>,<type>,<btc_value>
 current_value,<account_type>,<amount>,<as_of>
+year_start_value,<account_type>,<amount>,<ISO date>
 ```
 - Transaction dates stored in `DD-MM-YYYY` format in CSV, converted to `YYYY-MM-DD` internally.
-- `current_value` rows store per-account current values (Discretionary, TFSA, Crypto). The 4th column is the ISO date the value was last typed in (`currentValueDates`); it is blank in older files and when unknown, and editing the value sets it to today.
+- `current_value` rows store per-account current values (Discretionary, TFSA, Crypto, Unit Trust; the Unit Trust row is written only once it has a value or a date, so older files round-trip byte-for-byte). The 4th column is the ISO date the value was last typed in (`currentValueDates`); it is blank in older files and when unknown, and editing the value sets it to today.
 - The same applies to the `savings` row of `budget.csv` (date column = when the balance was entered, `savingsDate`) and the RA `current_value,RA,<amount>,<as_of>` row (`currentValueDate`). The bond balance's date is the private config key `current_balance_asof`, set when `current_balance` is edited. Older files load unchanged; rows without a date round-trip byte-for-byte. The Overview uses these dates to flag balances older than 45 days.
+- `year_start_value` (optional, Unit Trust only today) is the value this tax year's interest is measured from and the date it was entered (§2.1a). Older files have none.
 - `marginal_rate` is no longer emitted here; it is stored in `db/config.private.json`.
 
 **Debt transactions** (`db/transactions/debt.csv`):
