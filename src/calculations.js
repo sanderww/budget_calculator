@@ -9,3 +9,4 @@ export * from './calc/ra.js';
 export * from './calc/retirement.js';
 export * from './calc/overview.js';
 export * from './calc/compare.js';
+export * from './calc/unit-trust.js';

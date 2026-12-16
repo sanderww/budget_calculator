@@ -15,6 +15,13 @@ export const RA_DEDUCTION_PCT = 27.5;
 export const CGT_ANNUAL_EXCLUSION = 50_000;
 export const CGT_INCLUSION_RATE = 0.40;
 
+// Interest exemption (s10(1)(i)): interest earned from SA sources up to this
+// amount per tax year is tax-free; it is shared across all of a person's
+// interest (bank accounts, money market funds). Above it, interest is taxed
+// as income at the marginal rate.
+export const INTEREST_EXEMPTION_UNDER_65 = 23_800;
+export const INTEREST_EXEMPTION_65_PLUS = 34_500;
+
 // Tax-free savings account limits (Budget 2026: annual R36k → R46k from
 // 1 March 2026; lifetime unchanged). RETIREMENT_CONSTANTS re-exports these.
 export const TFSA_ANNUAL_CAP = 46_000;
