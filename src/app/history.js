@@ -17,10 +17,10 @@ const yearOf = (iso) => {
 const renderHistory = () => {
     const container = document.getElementById('history-content');
 
-    // perYear[year] = { debt, tfsa, discretionary, crypto, ra }.
+    // perYear[year] = { debt, tfsa, discretionary, crypto, unittrust, ra }.
     const perYear = {};
     const bucket = (year) => {
-        if (!perYear[year]) perYear[year] = { debt: 0, tfsa: 0, discretionary: 0, crypto: 0, ra: 0 };
+        if (!perYear[year]) perYear[year] = { debt: 0, tfsa: 0, discretionary: 0, crypto: 0, unittrust: 0, ra: 0 };
         return perYear[year];
     };
 
@@ -31,7 +31,7 @@ const renderHistory = () => {
     });
 
     // Investments: split by account type.
-    const INV_KEY = { TFSA: 'tfsa', Discretionary: 'discretionary', Crypto: 'crypto' };
+    const INV_KEY = { TFSA: 'tfsa', Discretionary: 'discretionary', Crypto: 'crypto', 'Unit Trust': 'unittrust' };
     getInvestmentData().transactions.forEach(t => {
         const year = yearOf(t.date);
         const key = INV_KEY[t.type];
@@ -52,15 +52,16 @@ const renderHistory = () => {
         : '—';
 
     // Grand totals per category (drives the pie and the table's total row).
-    const totals = { debt: 0, tfsa: 0, discretionary: 0, crypto: 0, ra: 0 };
+    const totals = { debt: 0, tfsa: 0, discretionary: 0, crypto: 0, unittrust: 0, ra: 0 };
 
     const rowsHtml = years.map(year => {
         const y = perYear[year];
-        const invTotal = y.tfsa + y.discretionary + y.crypto;
+        const invTotal = y.tfsa + y.discretionary + y.crypto + y.unittrust;
         totals.debt += y.debt;
         totals.tfsa += y.tfsa;
         totals.discretionary += y.discretionary;
         totals.crypto += y.crypto;
+        totals.unittrust += y.unittrust;
         totals.ra += y.ra;
         return `<tr class="border-t border-slate-200 hover:bg-slate-50 transition-colors">
                         <td class="py-2.5 px-4 font-medium text-slate-700">${year}</td>
@@ -69,11 +70,12 @@ const renderHistory = () => {
                         <td class="py-2.5 px-4 text-slate-600 text-right tabular-nums">${fmt(y.tfsa)}</td>
                         <td class="py-2.5 px-4 text-slate-600 text-right tabular-nums">${fmt(y.discretionary)}</td>
                         <td class="py-2.5 px-4 text-slate-600 text-right tabular-nums">${fmt(y.crypto)}</td>
+                        <td class="py-2.5 px-4 text-slate-600 text-right tabular-nums">${fmt(y.unittrust)}</td>
                         <td class="py-2.5 px-4 text-slate-600 text-right tabular-nums">${fmt(y.ra)}</td>
                     </tr>`;
     }).join('');
 
-    const invTotalAll = totals.tfsa + totals.discretionary + totals.crypto;
+    const invTotalAll = totals.tfsa + totals.discretionary + totals.crypto + totals.unittrust;
 
     container.innerHTML = `
                     <div class="card">
@@ -88,6 +90,7 @@ const renderHistory = () => {
                                         <th class="py-2 px-4 font-medium text-right">TFSA</th>
                                         <th class="py-2 px-4 font-medium text-right">Discretionary</th>
                                         <th class="py-2 px-4 font-medium text-right">Crypto</th>
+                                        <th class="py-2 px-4 font-medium text-right">Unit Trust</th>
                                         <th class="py-2 px-4 font-medium text-right">RA</th>
                                     </tr>
                                 </thead>
@@ -100,6 +103,7 @@ const renderHistory = () => {
                                         <td class="py-2.5 px-4 text-right tabular-nums">${fmt(totals.tfsa)}</td>
                                         <td class="py-2.5 px-4 text-right tabular-nums">${fmt(totals.discretionary)}</td>
                                         <td class="py-2.5 px-4 text-right tabular-nums">${fmt(totals.crypto)}</td>
+                                        <td class="py-2.5 px-4 text-right tabular-nums">${fmt(totals.unittrust)}</td>
                                         <td class="py-2.5 px-4 text-right tabular-nums">${fmt(totals.ra)}</td>
                                     </tr>
                                 </tbody>

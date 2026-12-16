@@ -107,13 +107,14 @@ describe('Investments transactions ledger', () => {
         expect(chipOf('Example ETF').dataset.value).toBe('TFSA');
         expect(chipOf('Example Stock').dataset.value).toBe('Discretionary');
         expect(chipOf('Luno').getAttribute('aria-label')).toBe('Account');
+        expect([...chipOf('Luno').options].map(o => o.value)).toContain('Unit Trust');
         expect(rowFor('Luno').querySelector('.crypto-value-input').value).toBe('0.0123');
         expect(rowFor('Luno').querySelector('.crypto-value-input').getAttribute('aria-label')).toBe('BTC quantity');
         expect(rowFor('Example ETF').querySelector('.crypto-value-input')).toBeNull();
     });
 
     it('colours each account chip like the History donut', () => {
-        for (const account of ['Discretionary', 'TFSA', 'Crypto']) {
+        for (const account of ['Discretionary', 'TFSA', 'Crypto', 'Unit Trust']) {
             const rule = new RegExp(`\\.account-chip\\[data-value="${account}"\\]\\s*\\{[^}]*--account-color:\\s*(#[0-9a-f]{6})`, 'i');
             const colour = rule.exec(css)?.[1];
             expect(colour, account).toBe(HISTORY_CATEGORIES.find(c => c.name === account).color);
@@ -123,6 +124,7 @@ describe('Investments transactions ledger', () => {
     it('filters by account with a count and total contributed per chip', () => {
         expect([...$('transaction-filters').children].map(b => b.textContent)).toEqual([
             'All (3) · R 8,500', 'Discretionary (1) · R 2,000', 'TFSA (1) · R 5,000', 'Crypto (1) · R 1,500',
+            'Unit Trust (0) · R 0',
         ]);
         expect($('transaction-footer').textContent).toBe('Total contributed R 8,500.00');
         chip('TFSA').click();

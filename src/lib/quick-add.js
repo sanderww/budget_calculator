@@ -130,6 +130,7 @@ export function parseTransactionQuickAdd(text, { today = todayISO } = {}) {
 // Investment accounts by quick-add keyword (case-insensitive).
 export const INVESTMENT_KEYWORDS = {
     tfsa: 'TFSA', crypto: 'Crypto', btc: 'Crypto', disc: 'Discretionary', discretionary: 'Discretionary',
+    ut: 'Unit Trust', unit: 'Unit Trust', unittrust: 'Unit Trust', mmf: 'Unit Trust',
 };
 
 // Investment transactions: "tfsa etf 3000", "luno 0.012 btc 6k".

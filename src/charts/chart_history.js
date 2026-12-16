@@ -13,6 +13,7 @@ export const HISTORY_CATEGORIES = [
     { key: 'tfsa',          name: 'TFSA',          color: '#10b981' },
     { key: 'ra',            name: 'RA',            color: '#a855f7' },
     { key: 'crypto',        name: 'Crypto',        color: '#f59e0b' },
+    { key: 'unittrust',     name: 'Unit Trust',    color: '#14b8a6' },
 ];
 
 // Charts live inside History's innerHTML, which is rebuilt on every tab switch.

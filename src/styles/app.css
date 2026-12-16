@@ -565,6 +565,11 @@ input[type="number"].input-field {
     --account-tint: #fffbeb;
     --account-text: #b45309;
 }
+.account-chip[data-value="Unit Trust"] {
+    --account-color: #14b8a6;
+    --account-tint: #f0fdfa;
+    --account-text: #0f766e;
+}
 
 /* Assumption sliders on the Retirement sidebar, paired with their inputs. */
 .param-range {

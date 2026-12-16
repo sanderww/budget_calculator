@@ -102,7 +102,7 @@ const updateCgtExclusionDisplay = (gain) => {
 // ---- Transactions ledger (UX-4.2) -------------------------------------------
 // Built on the shared ledger (src/lib/ledger.js) over
 // investmentData.transactions, newest-first; each row's group is its account.
-const ACCOUNTS = ['Discretionary', 'TFSA', 'Crypto'];
+const ACCOUNTS = ['Discretionary', 'TFSA', 'Crypto', 'Unit Trust'];
 const TRANSACTION_COLUMNS = [
     { key: 'date', type: 'date', label: 'Date' },
     { key: 'description', type: 'text', label: 'Description' },
