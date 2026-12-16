@@ -564,6 +564,36 @@ describe('CSV round-trips', () => {
             expect(parsed.currentValues.Discretionary).toBe(1000);
         });
 
+        it('loads an old file without Unit Trust rows as value 0 and no snapshot', () => {
+            const csv = [
+                'Date,Description,amount,account type,crypto_value',
+                '15-01-2025,Stock,2000,Discretionary,',
+                'current_value,Discretionary,2050,',
+            ].join('\n');
+            const r = parseInvestmentCSV(csv);
+            expect(r.currentValues['Unit Trust']).toBe(0);
+            expect(r.yearStartValues).toEqual({});
+        });
+
+        it('round-trips Unit Trust rows, current value and the tax-year snapshot', () => {
+            const csv = [
+                'Date,Description,amount,account type,crypto_value',
+                '15-12-2026,10X MMF,10000,Unit Trust,',
+                'current_value,Unit Trust,10060,2027-01-16',
+                'year_start_value,Unit Trust,9990,2027-02-20',
+            ].join('\n');
+            const first = parseInvestmentCSV(csv);
+            expect(first.transactions).toHaveLength(1);
+            expect(first.transactions[0].type).toBe('Unit Trust');
+            expect(first.currentValues['Unit Trust']).toBe(10060);
+            expect(first.yearStartValues).toEqual({ 'Unit Trust': { value: 9990, date: '2027-02-20' } });
+            const again = parseInvestmentCSV(generateInvestmentCSV(first));
+            expect(again.currentValues).toEqual(first.currentValues);
+            expect(again.currentValueDates).toEqual(first.currentValueDates);
+            expect(again.yearStartValues).toEqual(first.yearStartValues);
+            expect(again.transactions[0].type).toBe('Unit Trust');
+        });
+
         it('converts DD-MM-YYYY dates to YYYY-MM-DD on parse', () => {
             const csv = 'Date,Description,amount,account type,crypto_value\n15-06-2024,Buy,5000,TFSA,\n';
             const parsed = parseInvestmentCSV(csv);

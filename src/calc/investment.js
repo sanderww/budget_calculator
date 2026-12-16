@@ -94,10 +94,13 @@ export function parseInvestmentCSV(text) {
     const rows = text.split('\n').filter(row => row.trim() !== '');
     const contentRows = rows.slice(1);
     const transactions = [];
-    const currentValues = { Discretionary: 0, TFSA: 0, Crypto: 0 };
+    const currentValues = { Discretionary: 0, TFSA: 0, Crypto: 0, 'Unit Trust': 0 };
     // ISO date each current value was last entered (4th column); older files
     // leave it blank, which reads as "date unknown".
     const currentValueDates = {};
+    // account -> { value, date }: the value this tax year's interest is
+    // measured from (Unit Trust only today).
+    const yearStartValues = {};
     let marginalRate = 41;
 
     contentRows.forEach(row => {
@@ -108,6 +111,11 @@ export function parseInvestmentCSV(text) {
             if (Object.prototype.hasOwnProperty.call(currentValues, type)) {
                 currentValues[type] = amount;
                 if (ISO_DATE.test(cols[3] || '')) currentValueDates[type] = cols[3];
+            }
+        } else if (cols[0] === 'year_start_value') {
+            const v = parseFloat(cols[2]);
+            if (cols[1] && !Number.isNaN(v) && ISO_DATE.test(cols[3] || '')) {
+                yearStartValues[cols[1]] = { value: v, date: cols[3] };
             }
         } else if (cols[0] === 'param') {
             if (cols[1] === 'marginal_rate') {
@@ -130,7 +138,7 @@ export function parseInvestmentCSV(text) {
             });
         }
     });
-    return { transactions, currentValues, currentValueDates, marginalRate };
+    return { transactions, currentValues, currentValueDates, yearStartValues, marginalRate };
 }
 
 export function generateInvestmentCSV(data) {
@@ -145,7 +153,13 @@ export function generateInvestmentCSV(data) {
     });
     const dates = data.currentValueDates || {};
     Object.keys(data.currentValues).forEach(type => {
+        // Files from before the Unit Trust account have no row for it; keep
+        // them byte-identical until a value is actually entered.
+        if (type === 'Unit Trust' && !Number(data.currentValues[type]) && !dates[type]) return;
         csv += `current_value,${type},${data.currentValues[type]},${dates[type] || ''}\n`;
+    });
+    Object.entries(data.yearStartValues || {}).forEach(([type, ys]) => {
+        if (ys) csv += `year_start_value,${type},${ys.value},${ys.date}\n`;
     });
     return csv;
 }
