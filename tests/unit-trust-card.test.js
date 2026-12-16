@@ -77,6 +77,24 @@ describe('Unit Trust card', () => {
         expect($('inv-unittrust').textContent).toBe('R 10,000.00');
     });
 
+    it('asks for the current value instead of showing a -100% loss before one is entered', async () => {
+        await load('2027-01-16');
+        expect($('ut-value-hint').classList.contains('hidden')).toBe(false);
+        expect($('gain-unittrust').textContent).toBe('0.00%');
+        expect($('gain-money-unittrust').textContent).toBe('R 0.00');
+        expect($('inv-unittrust').textContent).toBe('R 10,000.00');
+        setValue('10060');
+        expect($('ut-value-hint').classList.contains('hidden')).toBe(true);
+    });
+
+    it('shows no interest this year after 1 March until a new value is entered', async () => {
+        await load('2028-03-05', HEAD
+            + 'current_value,Unit Trust,10700,2027-12-01\n'
+            + 'year_start_value,Unit Trust,10200,2027-02-20\n');
+        expect($('ut-window-start').textContent).toBe('1 Dec 2027');
+        expect($('ut-interest-year').textContent).toBe('R 0.00');
+    });
+
     it('shows interest earned, exemption left and zero tax once a value is entered', async () => {
         await load('2027-01-16');
         setValue('10060');

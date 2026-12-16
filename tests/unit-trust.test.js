@@ -86,6 +86,30 @@ describe('calculateUnitTrustPerformance', () => {
         expect(r.netVsBond).toBeNull();
     });
 
+    it('treats a value last entered in an earlier tax year as this year\'s start', () => {
+        const r = calculateUnitTrustPerformance({
+            transactions: [dep('2026-12-16', 10000)],
+            currentValue: 10700, valueDate: '2027-12-01',
+            yearStart: { value: 10200, date: '2027-02-20' },
+            todayIso: '2028-03-05', marginalRatePct: 41, otherInterestAnnual: 30000,
+        });
+        expect(r.windowStart).toBe('2027-12-01');
+        expect(r.interestThisYear).toBe(0);
+        expect(r.interestTax).toBe(0);
+    });
+
+    it('does not count last tax year\'s interest in the first year either', () => {
+        const r = calculateUnitTrustPerformance({ ...FIRST_MONTH, valueDate: '2027-01-16', todayIso: '2027-03-05' });
+        expect(r.windowStart).toBe('2027-01-16');
+        expect(r.interestThisYear).toBe(0);
+    });
+
+    it('keeps the snapshot when the value was entered this tax year', () => {
+        const r = calculateUnitTrustPerformance({ ...FIRST_MONTH, valueDate: '2027-01-16' });
+        expect(r.windowStart).toBe('2026-12-16');
+        expect(r.interestThisYear).toBe(60);
+    });
+
     it('returns zeros with no deposits', () => {
         const r = calculateUnitTrustPerformance({ ...FIRST_MONTH, transactions: [], currentValue: 0 });
         expect(r.totalInvested).toBe(0);

@@ -12,14 +12,20 @@ const num = (v) => parseFloat(v) || 0;
 // transactions: Unit Trust ledger rows (deposits +, withdrawals −).
 // yearStart: { value, date } snapshot this tax year's interest is measured
 // from, or null (measure from the first deposit, value 0).
+// valueDate: ISO date the current value was entered. A value entered in an
+// earlier tax year is this year's starting point until a new one is typed,
+// so last year's interest is never counted against this year's exemption.
 // bondRatePct / yieldPct: null or <= 0 leave the bond / projection fields null.
 export function calculateUnitTrustPerformance({
-    transactions = [], currentValue = 0, yearStart = null, todayIso,
+    transactions = [], currentValue = 0, valueDate = null, yearStart: storedYearStart = null, todayIso,
     marginalRatePct = 0, otherInterestAnnual = 0, yieldPct = null, bondRatePct = null,
 } = {}) {
     const value = num(currentValue);
     const base = calculateInvestmentPerformance(transactions, value, new Date(todayIso + 'T00:00:00'), 0);
     const m = num(marginalRatePct) / 100;
+    const yearStart = valueDate
+        ? rollYearStart({ prevValue: value, prevDate: valueDate, yearStart: storedYearStart, todayIso })
+        : storedYearStart;
 
     const dated = transactions.filter(t => t.date);
     const firstDeposit = dated.map(t => t.date).sort()[0] || null;

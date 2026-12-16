@@ -109,6 +109,7 @@ const renderUnitTrustCard = () => {
     const r = calculateUnitTrustPerformance({
         transactions: investmentData.transactions.filter(t => t.type === 'Unit Trust'),
         currentValue: parseFloat(investmentData.currentValues['Unit Trust']) || 0,
+        valueDate: investmentData.currentValueDates['Unit Trust'] || null,
         yearStart: investmentData.yearStartValues?.['Unit Trust'] || null,
         todayIso: todayISO(),
         marginalRatePct: parseFloat(investmentData.marginalRate) || 0,
@@ -117,8 +118,12 @@ const renderUnitTrustCard = () => {
         bondRatePct: hasBond ? bondRate : null,
     });
 
-    renderPerformancePanel(r, {
-        invested:     document.getElementById('inv-unittrust'),
+    // Deposits logged but no value typed yet: ask for the value rather than
+    // showing a -100% "loss".
+    const noValue = !(parseFloat(investmentData.currentValues['Unit Trust']) > 0)
+        && !investmentData.currentValueDates['Unit Trust'];
+    document.getElementById('ut-value-hint')?.classList.toggle('hidden', !(noValue && r.totalInvested > 0));
+    renderPerformancePanel(noValue ? { ...r, totalInvested: 0 } : r, {
         gain:         document.getElementById('gain-unittrust'),
         ann:          document.getElementById('ann-unittrust'),
         money:        document.getElementById('gain-money-unittrust'),
@@ -126,6 +131,7 @@ const renderUnitTrustCard = () => {
         netVsSavings: document.getElementById('net-savings-unittrust'),
         tax:          document.getElementById('tax-unittrust'),
     }, { fmt: fmtZAR });
+    setText('inv-unittrust', fmtZAR(r.totalInvested));
 
     setText('ut-window-start', r.windowStart ? fmtShortDate(r.windowStart) : '—');
     setText('ut-interest-year', fmtZAR(r.interestThisYear));
