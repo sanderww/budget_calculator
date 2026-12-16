@@ -45,6 +45,17 @@ describe('compareDestinations', () => {
         expect(compareDestinations({ ...BASE, bondRatePct: null }).some(r => r.key === 'bond')).toBe(false);
         expect(compareDestinations({ ...BASE, amount: 0 })).toEqual([]);
     });
+    it('values a money market unit trust with interest taxed every year', () => {
+        const r = byKey(compareDestinations({ amount: 10_000, years: 5, moneyMarketYieldPct: 7, marginalRatePct: 41 }));
+        expect(r.moneymarket.value).toBeCloseTo(10_000 * Math.pow(1.0413, 5), 0);
+        expect(r.moneymarket.label).toBe('Money market unit trust');
+        expect(r.moneymarket.flags.map(f => f.text)).toEqual(['Interest taxed yearly', 'Cash within days']);
+    });
+    it('ranks the money market row among the others and omits it without a yield', () => {
+        const rows = compareDestinations({ ...BASE, moneyMarketYieldPct: 7 });
+        expect(rows.map(r => r.key)).toEqual(['ra', 'bond', 'tfsa', 'discretionary', 'moneymarket', 'crypto']);
+        expect(compareDestinations(BASE).some(r => r.key === 'moneymarket')).toBe(false);
+    });
     it('does not tax a loss', () => {
         const r = byKey(compareDestinations({ ...BASE, cryptoReturnPct: -10 }));
         expect(r.crypto.value).toBeCloseTo(10_000 * Math.pow(0.9, 10), 6);

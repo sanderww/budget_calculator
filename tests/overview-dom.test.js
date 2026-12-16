@@ -192,13 +192,14 @@ describe('Retirement and savings rate', () => {
 });
 
 describe('Compare where money goes (Budget)', () => {
-    it('ranks five destinations from the other tabs\' assumptions', () => {
+    it('ranks six destinations from the other tabs\' assumptions', () => {
         budget.renderCompare();
         const keys = [...$('compare-list').children].map(li => li.dataset.key);
-        expect(keys.sort()).toEqual(['bond', 'crypto', 'discretionary', 'ra', 'tfsa']);
+        expect(keys.sort()).toEqual(['bond', 'crypto', 'discretionary', 'moneymarket', 'ra', 'tfsa']);
         expect($('compare-headline').textContent).toMatch(/^After 10 years, R 10,000 is worth most in /);
         expect($('compare-assumptions').textContent).toContain('bond 11.25% (Debt)');
         expect($('compare-assumptions').textContent).toContain('marginal rate 41% (Investments)');
+        expect($('compare-assumptions').textContent).toContain('money market 7%');
     });
 
     it('follows the horizon slider and a typed amount', () => {

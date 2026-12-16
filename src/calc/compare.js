@@ -21,6 +21,7 @@ function afterCgt(amount, ratePct, years, marginalPct) {
 
 // input: { amount, years, bondRatePct (null/undefined = no bond),
 //          discretionaryReturnPct, tfsaReturnPct, raReturnPct, cryptoReturnPct,
+//          moneyMarketYieldPct (optional; omit to leave the row out),
 //          marginalRatePct, retirementTaxPct, tfsaRoom, raHeadroom, raRefundRatePct }
 // Returns rows sorted by value (highest first):
 //   { key, label, value, annualPct, flags: [{ text, tone }] }
@@ -80,6 +81,18 @@ export function compareDestinations(input = {}) {
         value: afterCgt(A, disc, n, m),
         flags: [{ text: 'CGT on sale', tone: 'muted' }, { text: `Assumed ${disc}%`, tone: 'info' }],
     });
+
+    // Money market unit trust: interest is taxed as income every year
+    // (conservative: ignores the annual interest exemption). Only when a
+    // yield is supplied.
+    const mmY = input.moneyMarketYieldPct;
+    if (mmY !== undefined && mmY !== null && Number.isFinite(Number(mmY))) {
+        rows.push({
+            key: 'moneymarket', label: 'Money market unit trust',
+            value: A * Math.pow(1 + num(mmY) / 100 * (1 - m / 100), n),
+            flags: [{ text: 'Interest taxed yearly', tone: 'muted' }, { text: 'Cash within days', tone: 'good' }],
+        });
+    }
 
     rows.push({
         key: 'crypto', label: 'Crypto',

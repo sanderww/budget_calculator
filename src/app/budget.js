@@ -285,7 +285,7 @@ const FLAG_TONE = {
     info: 'bg-indigo-50 text-indigo-700',
     muted: 'bg-slate-100 text-slate-600',
 };
-const DEST_COLOR = { bond: 'bg-cyan-600', ra: 'bg-violet-500', tfsa: 'bg-emerald-500', discretionary: 'bg-indigo-500', crypto: 'bg-amber-500' };
+const DEST_COLOR = { bond: 'bg-cyan-600', ra: 'bg-violet-500', tfsa: 'bg-emerald-500', discretionary: 'bg-indigo-500', crypto: 'bg-amber-500', moneymarket: 'bg-teal-500' };
 
 // The assumptions compareDestinations needs, each from the tab that owns it.
 function compareAssumptions(todayIso) {
@@ -311,6 +311,8 @@ function compareAssumptions(todayIso) {
         tfsaReturnPct: pick('return_tfsa_pct'),
         raReturnPct: pick('return_ra_pct'),
         cryptoReturnPct: pick('return_crypto_pct'),
+        // Unit Trust card's fund yield; 7% until one is entered.
+        moneyMarketYieldPct: Number.isFinite(parseFloat(cfg.ut_yield_pct)) ? parseFloat(cfg.ut_yield_pct) : 7,
         marginalRatePct: Number(inv.marginalRate) || 0,
         retirementTaxPct: pick('effective_tax_rate_pct'),
         tfsaRoom: Math.max(0, Math.min(TFSA_ANNUAL_CAP - tfsa.thisYear, TFSA_LIFETIME_CAP - tfsa.lifetime)),
@@ -375,7 +377,7 @@ function renderCompare() {
     });
     const bond = a.bondRatePct === null ? 'no bond on the Debt tab' : `bond ${a.bondRatePct}% (Debt)`;
     document.getElementById('compare-assumptions').textContent =
-        `After tax, in future rand; the dark tick marks the amount put in. Uses ${bond}; returns ETF ${a.discretionaryReturnPct}%, TFSA ${a.tfsaReturnPct}%, RA ${a.raReturnPct}%, crypto ${a.cryptoReturnPct}% and retirement tax ${a.retirementTaxPct}% (Retirement); marginal rate ${a.marginalRatePct}% (Investments); RA refund room ${fmtZARWhole(a.raHeadroom)} (RA). The TFSA part above this year's room and all ETF/crypto gains pay CGT on sale, assuming this year's exclusion is already used. It compares your own assumptions; it is not advice.`;
+        `After tax, in future rand; the dark tick marks the amount put in. Uses ${bond}; returns ETF ${a.discretionaryReturnPct}%, TFSA ${a.tfsaReturnPct}%, RA ${a.raReturnPct}%, crypto ${a.cryptoReturnPct}%, money market ${a.moneyMarketYieldPct}% (Investments) and retirement tax ${a.retirementTaxPct}% (Retirement); marginal rate ${a.marginalRatePct}% (Investments); RA refund room ${fmtZARWhole(a.raHeadroom)} (RA). The TFSA part above this year's room and all ETF/crypto gains pay CGT on sale, money market interest is taxed as income each year, assuming this year's exclusion is already used. It compares your own assumptions; it is not advice.`;
 }
 if (compareYearsInput) compareYearsInput.addEventListener('input', renderCompare);
 
