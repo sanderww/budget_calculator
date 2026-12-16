@@ -38,7 +38,7 @@ export function valueAgeDays(asOfIso, todayIso) {
 // count as an asset only when includeProvisions is set; they carry no
 // "as of" date (undated: true), so they are never flagged as stale.
 // input: { provisions, includeProvisions, discretionary, tfsa, crypto,
-//          investmentDates, ra, raDate, raIsEstimate, homeValue,
+//          unitTrust, investmentDates, ra, raDate, raIsEstimate, homeValue,
 //          bondBalance, bondDate }
 export function buildBalanceSheet(input = {}) {
     const dates = input.investmentDates || {};
@@ -49,6 +49,10 @@ export function buildBalanceSheet(input = {}) {
         { key: 'discretionary', label: 'Discretionary', value: num(input.discretionary), asOf: dates.Discretionary, tab: 'investment' },
         { key: 'tfsa', label: 'TFSA', value: num(input.tfsa), asOf: dates.TFSA, tab: 'investment' },
         { key: 'crypto', label: 'Crypto', value: num(input.crypto), asOf: dates.Crypto, tab: 'investment' },
+        // Money market unit trust: parked cash, listed only once it holds a value.
+        ...(num(input.unitTrust) > 0
+            ? [{ key: 'unittrust', label: 'Unit Trust', value: num(input.unitTrust), asOf: dates['Unit Trust'], tab: 'investment' }]
+            : []),
         { key: 'ra', label: 'RA', value: num(input.ra), asOf: input.raDate, tab: 'ra', estimate: !!input.raIsEstimate },
     ];
     if (num(input.homeValue) > 0) {
@@ -68,7 +72,7 @@ export const MIX_LENSES = {
         label: 'Asset type',
         question: 'How much risk am I carrying?',
         groups: {
-            cash: 'Provisions (cash)',
+            cash: 'Cash (provisions, money market)',
             funds: 'Funds (Discretionary + TFSA)',
             ra: 'Retirement annuity',
             crypto: 'Crypto',
@@ -79,7 +83,7 @@ export const MIX_LENSES = {
         label: 'Access',
         question: 'How quickly could I get to it?',
         groups: {
-            days: 'Within days (provisions, Discretionary, crypto)',
+            days: 'Within days (provisions, money market, Discretionary, crypto)',
             tfsa: 'Within days, but TFSA allowance is lost',
             pot: 'RA savings pot (one withdrawal a tax year, taxed)',
             age55: 'RA from age 55',
@@ -90,7 +94,7 @@ export const MIX_LENSES = {
         label: 'Tax treatment',
         question: 'How will it be taxed?',
         groups: {
-            taxable: 'Taxable growth (provisions, Discretionary, crypto)',
+            taxable: 'Taxable growth (provisions, money market, Discretionary, crypto)',
             taxfree: 'Tax-free (TFSA)',
             deferred: 'Tax-deferred (RA)',
             home: 'Home (primary-residence exclusion)',
@@ -114,7 +118,7 @@ function splitHolding(h, lens, ctx) {
     if (h.key === 'home') return [['home', ctx.homeEquity]];
     switch (lens) {
     case 'type':
-        return [[{ provisions: 'cash', discretionary: 'funds', tfsa: 'funds', crypto: 'crypto', ra: 'ra' }[h.key], v]];
+        return [[{ provisions: 'cash', unittrust: 'cash', discretionary: 'funds', tfsa: 'funds', crypto: 'crypto', ra: 'ra' }[h.key], v]];
     case 'access': {
         if (h.key === 'tfsa') return [['tfsa', v]];
         if (h.key !== 'ra') return [['days', v]];
@@ -123,7 +127,7 @@ function splitHolding(h, lens, ctx) {
         return [['pot', pot], ['age55', v - pot]];
     }
     case 'tax':
-        return [[{ provisions: 'taxable', discretionary: 'taxable', crypto: 'taxable', tfsa: 'taxfree', ra: 'deferred' }[h.key], v]];
+        return [[{ provisions: 'taxable', unittrust: 'taxable', discretionary: 'taxable', crypto: 'taxable', tfsa: 'taxfree', ra: 'deferred' }[h.key], v]];
     case 'currency': {
         if (h.key === 'crypto') return [['usd', v]];
         const off = h.key === 'discretionary' ? ctx.offDisc : h.key === 'tfsa' ? ctx.offTfsa : 0;

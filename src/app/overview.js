@@ -94,6 +94,7 @@ function gather() {
         discretionary: inv.currentValues.Discretionary,
         tfsa: inv.currentValues.TFSA,
         crypto: inv.currentValues.Crypto,
+        unitTrust: inv.currentValues['Unit Trust'],
         investmentDates: inv.currentValueDates,
         ra: ra.value, raDate: ra.asOf, raIsEstimate: ra.estimate,
         homeValue: configAmount('networth_home_value'),

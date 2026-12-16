@@ -4,7 +4,7 @@ import { describe, it, expect } from 'vitest';
 import {
     buildBalanceSheet, groupHoldings, withDrift, mixInsights, buildNextSteps,
     tfsaUsage, savingsRate, retirementIncome, retirementLevers, valueAgeDays,
-    fmtShortDate, taxYearEndIso, daysToTaxYearEnd,
+    fmtShortDate, taxYearEndIso, daysToTaxYearEnd, MIX_LENSES,
 } from '../src/calculations.js';
 
 const SHEET_INPUT = {
@@ -57,6 +57,31 @@ describe('buildBalanceSheet', () => {
         const s = buildBalanceSheet({ ...SHEET_INPUT, homeValue: 0 });
         expect(s.holdings.some(h => h.key === 'home')).toBe(false);
         expect(s.netWorth).toBe(1_350_000 - 1_150_000);
+    });
+});
+
+describe('Unit Trust in the balance sheet', () => {
+    const input = {
+        ...SHEET_INPUT, unitTrust: 10_000,
+        investmentDates: { ...SHEET_INPUT.investmentDates, 'Unit Trust': '2027-01-16' },
+    };
+    it('adds a dated Unit Trust holding after Crypto', () => {
+        const s = buildBalanceSheet(input);
+        expect(s.holdings.map(h => h.key)).toEqual(['provisions', 'discretionary', 'tfsa', 'crypto', 'unittrust', 'ra', 'home']);
+        expect(s.holdings.find(h => h.key === 'unittrust')).toMatchObject({ label: 'Unit Trust', value: 10_000, asOf: '2027-01-16', tab: 'investment' });
+        expect(s.assets).toBe(3_360_000);
+    });
+    it('leaves it out without a value', () => {
+        expect(buildBalanceSheet(SHEET_INPUT).holdings.some(h => h.key === 'unittrust')).toBe(false);
+    });
+    it('counts it as cash, within days, taxable and rand', () => {
+        const s = buildBalanceSheet(input);
+        const lens = (l) => Object.fromEntries(groupHoldings(s, l, { includeHome: false }).rows.map(r => [r.key, r.value]));
+        expect(lens('type').cash).toBe(85_000 + 10_000);
+        expect(lens('access').days).toBe(490_000 + 10_000);
+        expect(lens('tax').taxable).toBe(85_000 + 310_000 + 95_000 + 10_000);
+        expect(lens('currency').zar).toBe(1_350_000 - 95_000 + 10_000);
+        expect(MIX_LENSES.type.groups.cash).toBe('Cash (provisions, money market)');
     });
 });
 
