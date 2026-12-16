@@ -91,7 +91,8 @@ describe('Loaders report failures so a data-mode switch can revert', () => {
         missing = ['transactions/investments.csv'];
         await inv.loadInvestmentCSVFromServer();
         expect(inv.getInvestmentData().transactions).toEqual([]);
-        expect(inv.getInvestmentData().currentValues).toEqual({ Discretionary: 0, TFSA: 0, Crypto: 0 });
+        expect(inv.getInvestmentData().currentValues).toEqual({ Discretionary: 0, TFSA: 0, Crypto: 0, 'Unit Trust': 0 });
+        expect(inv.getInvestmentData().yearStartValues).toEqual({});
     });
 
     it('loadDebtCSVFromServer rejects when the file cannot be fetched', async () => {

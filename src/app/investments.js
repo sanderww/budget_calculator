@@ -4,6 +4,9 @@ import {
     parseInvestmentCSV as _parseInvestmentCSV,
     generateInvestmentCSV as _generateInvestmentCSV,
     tfsaLifetimeContributions as _tfsaLifetimeContributions,
+    calculateUnitTrustPerformance,
+    rollYearStart,
+    fmtShortDate,
     CGT_ANNUAL_EXCLUSION,
 } from '../calculations.js';
 import { fmtZAR as formatCurrency, fmtZAR, fmtZARWhole, fmtNum } from '../lib/format.js';
@@ -11,7 +14,7 @@ import { generateId, bindAmountInput } from '../lib/rows.js';
 import { createLedger, strong } from '../lib/ledger.js';
 import { parseInvestmentQuickAdd, todayISO } from '../lib/quick-add.js';
 import { renderPerformancePanel } from '../lib/perf-panel.js';
-import { dbPath, debouncedSave, getConfigMap, setConfig, persistConfig } from './persistence.js';
+import { dbPath, debouncedSave, getConfigMap, setConfig, unsetConfig, persistConfig } from './persistence.js';
 import { hideUndoToast } from '../lib/undo-toast.js';
 
 // main.js points this at the retirement re-render — the
@@ -25,9 +28,11 @@ const emptyInvestmentData = () => ({
     currentValues: {
         Discretionary: 0,
         TFSA: 0,
-        Crypto: 0
+        Crypto: 0,
+        'Unit Trust': 0,
     },
     currentValueDates: {}, // account -> ISO date the value was last entered
+    yearStartValues: {}, // account -> { value, date } this tax year's interest is measured from
     marginalRate: 41
 });
 let investmentData = emptyInvestmentData();
@@ -39,15 +44,22 @@ const valDiscretionary = document.getElementById('val-discretionary');
 const valTfsa = document.getElementById('val-tfsa');
 const valCrypto = document.getElementById('val-crypto');
 const marginalRateInput = document.getElementById('marginal-rate-discretionary');
+const valUnitTrust = document.getElementById('val-unittrust');
+const utYieldInput = document.getElementById('ut-yield');
+const utOtherInterestInput = document.getElementById('ut-other-interest');
 
 // Current-value fields are formatted amount inputs; state keeps plain numbers.
 const refreshCurrentValues = [
     ['Discretionary', valDiscretionary],
     ['TFSA', valTfsa],
     ['Crypto', valCrypto],
+    ['Unit Trust', valUnitTrust],
 ].map(([key, input]) => bindAmountInput(input, {
     get: () => investmentData.currentValues[key],
     set: (v) => {
+        // The first Unit Trust value of a new tax year keeps last year's value
+        // as the point this year's interest is measured from.
+        if (key === 'Unit Trust') rollUnitTrustYearStart();
         investmentData.currentValues[key] = v === null ? '' : v;
         if (v === null) delete investmentData.currentValueDates[key];
         else investmentData.currentValueDates[key] = todayISO();
@@ -63,8 +75,96 @@ const updatePerformanceDisplay = () => {
     calculatePerformance('TFSA', investmentData.currentValues.TFSA, 'inv-tfsa', 'gain-tfsa', 'ann-tfsa', 'gain-money-tfsa');
     calculatePerformance('Crypto', investmentData.currentValues.Crypto, 'inv-crypto', 'gain-crypto', 'ann-crypto', 'gain-money-crypto');
     updateTfsaCapDisplay();
-
+    renderUnitTrustCard();
 };
+
+const rollUnitTrustYearStart = () => {
+    const ys = investmentData.yearStartValues || (investmentData.yearStartValues = {});
+    const next = rollYearStart({
+        prevValue: investmentData.currentValues['Unit Trust'],
+        prevDate: investmentData.currentValueDates['Unit Trust'],
+        yearStart: ys['Unit Trust'] || null,
+        todayIso: todayISO(),
+    });
+    if (next) ys['Unit Trust'] = next;
+    else delete ys['Unit Trust'];
+};
+
+const configNumber = (key) => {
+    const n = parseFloat(getConfigMap()[key]);
+    return Number.isFinite(n) ? n : null;
+};
+
+const setText = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+const signedZAR = (v) => `${v >= 0 ? '+' : ''}${fmtZAR(v)}`;
+
+// Unit Trust (money market) card: interest earned, the shared interest
+// exemption and interest tax — never CGT. Bond line and year-end projection
+// show only when there is a bond (Debt tab) and a fund yield.
+const renderUnitTrustCard = () => {
+    if (!valUnitTrust) return;
+    const bondRate = configNumber('interest_rate');
+    const hasBond = (Number(getConfigMap().current_balance) || 0) > 0 && bondRate !== null && bondRate > 0;
+    const yieldPct = configNumber('ut_yield_pct');
+    const r = calculateUnitTrustPerformance({
+        transactions: investmentData.transactions.filter(t => t.type === 'Unit Trust'),
+        currentValue: parseFloat(investmentData.currentValues['Unit Trust']) || 0,
+        yearStart: investmentData.yearStartValues?.['Unit Trust'] || null,
+        todayIso: todayISO(),
+        marginalRatePct: parseFloat(investmentData.marginalRate) || 0,
+        otherInterestAnnual: configNumber('ut_other_interest_annual') || 0,
+        yieldPct,
+        bondRatePct: hasBond ? bondRate : null,
+    });
+
+    renderPerformancePanel(r, {
+        invested:     document.getElementById('inv-unittrust'),
+        gain:         document.getElementById('gain-unittrust'),
+        ann:          document.getElementById('ann-unittrust'),
+        money:        document.getElementById('gain-money-unittrust'),
+        savingsGain:  document.getElementById('savings-gain-unittrust'),
+        netVsSavings: document.getElementById('net-savings-unittrust'),
+        tax:          document.getElementById('tax-unittrust'),
+    }, { fmt: fmtZAR });
+
+    setText('ut-window-start', r.windowStart ? fmtShortDate(r.windowStart) : '—');
+    setText('ut-interest-year', fmtZAR(r.interestThisYear));
+    setText('ut-excl-pct', `${r.exemptionUsedPct.toFixed(1)}%`);
+    setText('ut-excl-left', fmtNum(Math.round(r.exemptionLeft)));
+    const bar = document.getElementById('ut-excl-bar');
+    if (bar) {
+        const pct = r.exemptionUsedPct;
+        bar.style.width = `${Math.min(100, pct)}%`;
+        bar.className = `h-1.5 rounded-full transition-all ${pct >= 100 ? 'bg-red-500' : pct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'}`;
+    }
+
+    const bondRow = document.getElementById('ut-bond-row');
+    if (bondRow) bondRow.classList.toggle('hidden', r.netVsBond === null);
+    if (r.netVsBond !== null) {
+        setText('ut-bond-rate', String(bondRate));
+        const el = document.getElementById('ut-net-bond');
+        el.textContent = signedZAR(r.netVsBond);
+        el.className = `font-medium ${r.netVsBond >= 0 ? 'text-green-600' : 'text-red-500'}`;
+    }
+
+    const proj = document.getElementById('ut-projection');
+    if (proj) proj.classList.toggle('hidden', r.projectedYearInterest === null);
+    if (r.projectedYearInterest !== null) {
+        setText('ut-proj-interest', fmtZARWhole(r.projectedYearInterest));
+        setText('ut-proj-tax', fmtZARWhole(r.projectedYearTax));
+        setText('ut-proj-yield', String(yieldPct));
+    }
+};
+
+// Fund yield and other interest live in config (private), like marginal_rate.
+[[utYieldInput, 'ut_yield_pct'], [utOtherInterestInput, 'ut_other_interest_annual']].forEach(([input, key]) => {
+    input?.addEventListener('input', (e) => {
+        const v = parseFloat(e.target.value);
+        if (Number.isNaN(v)) unsetConfig(key);
+        else setConfig(key, v);
+        renderUnitTrustCard();
+    });
+});
 
 const updateTfsaCapDisplay = () => {
     const tfsaTxs = investmentData.transactions.filter(t => t.type === 'TFSA');
@@ -203,6 +303,8 @@ const renderFullInvestmentUI = () => {
     // Update Inputs from State
     refreshCurrentValues.forEach(refresh => refresh());
     marginalRateInput.value = (investmentData.marginalRate ?? 41);
+    if (utYieldInput) utYieldInput.value = configNumber('ut_yield_pct') ?? '';
+    if (utOtherInterestInput) utOtherInterestInput.value = configNumber('ut_other_interest_annual') ?? '';
 
     renderTransactions();
     updatePerformanceDisplay();
@@ -266,12 +368,14 @@ const loadInvestmentCSVFromServer = async () => {
         investmentData.transactions = parsed.transactions;
         investmentData.currentValues = parsed.currentValues;
         investmentData.currentValueDates = parsed.currentValueDates || {};
+        investmentData.yearStartValues = parsed.yearStartValues || {};
         investmentData.marginalRate = (getConfigMap().marginal_rate ?? parsed.marginalRate ?? 41);
     } else {
         const empty = emptyInvestmentData();
         investmentData.transactions = empty.transactions;
         investmentData.currentValues = empty.currentValues;
         investmentData.currentValueDates = empty.currentValueDates;
+        investmentData.yearStartValues = empty.yearStartValues;
         investmentData.marginalRate = getConfigMap().marginal_rate ?? empty.marginalRate;
     }
     renderFullInvestmentUI();
@@ -292,6 +396,7 @@ loadInvCsvBtn.addEventListener('click', async () => {
         investmentData.transactions = parsed.transactions;
         investmentData.currentValues = parsed.currentValues;
         investmentData.currentValueDates = parsed.currentValueDates || {};
+        investmentData.yearStartValues = parsed.yearStartValues || {};
         investmentData.marginalRate = (getConfigMap().marginal_rate ?? parsed.marginalRate ?? 41);
         if (getConfigMap().marginal_rate === undefined && parsed.marginalRate !== undefined) {
             getConfigMap().marginal_rate = parsed.marginalRate;
