@@ -109,7 +109,7 @@ The table is built on the shared ledger component `createLedger` (`src/lib/ledge
 
 ### 1.5 Financial Summary
 
-Right-column sidebar card, beside the Commitments ledger (above the timeline card). Calculated in real time whenever any input changes. Displays only three values plus the future-date picker. The Monthly Money Allocation controls (§1.6) live as a compact subsection inside this same card, below the three values.
+Right-column sidebar card, beside the Commitments ledger (above the timeline card). Calculated in real time whenever any input changes. Displays only three values plus the future-date picker. The **Compare where money goes** disclosure sits inside this same card, below the three values.
 
 - **Current Savings** — the savings input value (R), formatted.
 - **Net savings now** = Current Savings − Total Debts − Total Provisions
@@ -120,35 +120,19 @@ Right-column sidebar card, beside the Commitments ledger (above the timeline car
   - Displayed indigo when >= 0, red when < 0.
 - **Future-date picker** — selects the planning (target) date. Defaults to 1 year from today on first load. The §1.7 target-date slider writes the same value.
 
-The "Breakdown" subsection (Total Savings / Total Debts / Total Provisions / Total Future Costs rows) and the visible "Monthly Savings Needed" row are no longer rendered in the sidebar. The monthly savings target value is still computed by `calculateBudgetSummary` and consumed by §1.6 Monthly Money Allocation; it is just not displayed in the sidebar.
+The "Breakdown" subsection (Total Savings / Total Debts / Total Provisions / Total Future Costs rows) and the visible "Monthly Savings Needed" row are no longer rendered in the sidebar. The monthly savings target value is still computed by `calculateBudgetSummary`; it is just not displayed in the sidebar.
 
-### 1.6 Monthly Money Allocation
+### 1.6 Monthly Money Allocation (removed)
 
-Compact subsection inside the right-column Financial Summary card (no longer a standalone card in the main column). Splits available end-of-month money across investment categories:
+*Removed 2026-12.* The allocation subsection (available money, Mortgage / ETF / Crypto percentages, stacked bar and shortfall note) is no longer on the page. Its saved config keys (`budget_alloc_*`) are ignored.
 
-- **Inputs**:
-  - Available Money at End of Month (R, formatted amount input)
-  - Mortgage Repayment (%, default 50, editable)
-  - ETF (%, default 50, editable; label "ETF" = exchange-traded fund; the element id stays `eft-percentage`)
-  - Crypto (%, read-only, always 100 − Mortgage − ETF; `#crypto-percentage`)
-- **Live update**: there is no Calculate button and no `#allocation-error`. Every input recalculates the results immediately.
-- **Self-balancing**: percentages are rounded to 0.1 and clamped to 0–100. If an edit would push Mortgage + ETF over 100, the other editable field is reduced to fit and a one-line hint (`#allocation-hint`, e.g. "ETF reduced to 20% so the total stays at 100%.") says so; the hint clears on the next edit that needs no reduction.
-- **Persistence**: Available money and the two percentages are saved to private config as `budget_alloc_available`, `budget_alloc_mortgage_pct` and `budget_alloc_etf_pct`, and restored at startup (and when Sample data is toggled) by `applyBudgetConfig()`. Blank available money removes its key. Missing percentage keys fall back to 50 / 50.
-- **Outputs**: one horizontal stacked bar (`#allocation-bar`: Required savings, Mortgage, ETF, Crypto; widths proportional to available money) with the four amounts under it:
-  - Required Savings (= monthly savings target from summary)
-  - Mortgage Repayment amount = (Available - Savings Target) * Mortgage%
-  - ETF amount = (Available - Savings Target) * ETF%
-  - Crypto amount = (Available - Savings Target) * Crypto%
-  - **Leftover** row appears only when it is not zero.
-- **Shortfall**: if available money is below the savings target, the remainder amounts show as zero and `#allocation-note` states how much the available money is short.
-
-**Compare where money goes** (`#compare-panel`, a `<details>` disclosure under the allocation, closed by default) ranks six destinations for one amount with `compareDestinations` (core §1.5a):
-- **Amount** (`#compare-amount`, formatted amount input, not saved): blank follows this month's allocation remainder (available money − required savings), or R 10,000 when there is none; the placeholder shows that default.
+**Compare where money goes** (`#compare-panel`, a `<details>` disclosure under the three summary values, closed by default) ranks six destinations for one amount with `compareDestinations` (core §1.5a):
+- **Amount** (`#compare-amount`, formatted amount input, not saved): blank uses R 10,000; the placeholder shows that default.
 - **Horizon** (`#compare-years`, range 1–30 years, default 10, not saved; label `#compare-years-label`).
 - **Headline** (`#compare-headline`): "After N years, R X grows most as <first>: R V, R D ahead of <second>."
 - **List** (`#compare-list`): one row per destination, highest after-tax value first — name, value, after-tax return per year, a bar scaled to the top value with a dashed mark at the amount put in, and flags (e.g. `Guaranteed 11.25%`, `Locked until 55`, `Refund R 4,100`, `Only R 21,000 fits this tax year`, `CGT on sale`, `Interest taxed yearly`, `Cash within days`, `Assumed 0%`, `Most volatile`). The **Money market unit trust** row uses the Unit Trust card's fund yield (`ut_yield_pct`, 7% until one is entered) with interest taxed at the marginal rate each year. The bond row is left out when the Debt tab has no balance or rate.
 - **Assumptions line** (`#compare-assumptions`) names every figure used and the tab it comes from; the panel has no assumption inputs of its own. It ends: "It compares your own assumptions; it is not advice."
-- Re-rendered on every allocation change, amount or horizon input, and each time the Budget tab is shown.
+- Re-rendered on every amount or horizon input, and each time the Budget tab is shown.
 
 ### 1.7 Timeline Overview Chart (runway)
 
@@ -669,7 +653,6 @@ All pure calculation logic is extracted into a separate ES module (`calculations
 |---|---|
 | `getUpcoming25th(today?)` | Returns the next 25th as `YYYY-MM-25` |
 | `calculateBudgetSummary(savings, debts, provisions, futureCosts, futureDate, today?)` | Computes net amounts, monthly savings target |
-| `calculateMonthlyAllocation(available, savingsTarget, mortgage%, eft%, crypto%)` | Splits money across categories |
 | `calculateInvestmentPerformance(transactions, currentValue, today?)` | Returns absolute/percentage/annualized returns, savings comparison |
 | `monthlyInterestFactor(dailyRate, year, month)` | Daily rate compounded over days in a specific month |
 | `simulateDebt(startPrincipal, startDate, effectiveRepayment, serviceFee, dailyRate, repayments, withExtras)` | Runs month-by-month loan simulation |

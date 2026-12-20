@@ -101,32 +101,9 @@ The savings target logic:
   Monthly Savings Target = 0
   ```
 
-### 1.5 Monthly Money Allocation
+### 1.5 Monthly Money Allocation (removed)
 
-Given a known end-of-month surplus, the user allocates it across:
-
-- **Required Savings** — the monthly savings target from §1.4.
-- **Mortgage repayment** — percentage of remainder.
-- **ETF investment** (exchange-traded fund) — percentage of remainder.
-- **Crypto investment** — percentage of remainder; always the balance (see below).
-
-```
-Remainder = Available Money − Monthly Savings Target
-
-Mortgage Amount = Remainder × Mortgage%
-ETF Amount      = Remainder × ETF%
-Crypto Amount   = Remainder × Crypto%
-
-Total Allocated = Monthly Savings Target + Mortgage Amount + ETF Amount + Crypto Amount
-Leftover        = Available Money − Total Allocated
-```
-
-**Self-balancing percentages** (`balanceAllocation`, pure, in `src/calc/budget.js`): Mortgage % and ETF % are the editable inputs; **Crypto % = 100 − Mortgage % − ETF %** and is never typed. Each percentage is rounded to 0.1 and clamped to [0, 100]. If an edit would push Mortgage + ETF over 100, the *other* editable field is reduced so the total is exactly 100 (the field being edited wins). The three percentages therefore always sum to 100.
-
-**Hard constraints:**
-- The allocation recalculates live on every input; there is no Calculate action.
-- If available money is below the monthly savings target, there is nothing to allocate: the amounts show as zero and a note states the shortfall.
-- Available money and the Mortgage % / ETF % are persisted to private config (`budget_alloc_available`, `budget_alloc_mortgage_pct`, `budget_alloc_etf_pct`).
+*Removed 2026-12.* The Budget tab no longer splits end-of-month money across required savings, mortgage, ETF and crypto. `calculateMonthlyAllocation` and `balanceAllocation` are gone. The private config keys `budget_alloc_available`, `budget_alloc_mortgage_pct` and `budget_alloc_etf_pct` are no longer read or written; values already saved are left in place and ignored.
 
 ### 1.6 Timeline Overview Chart (runway)
 
@@ -187,7 +164,7 @@ reported with the date of that point (the earliest one on a tie). It is shown ab
 
 ### 1.5a Compare where money goes
 
-Under the allocation, `compareDestinations` (`src/calc/compare.js`) values one amount `A` after `n` years (1–30) in six places, after tax, in future rand, using only assumptions other tabs own: bond rate and balance (Debt), fund/TFSA/RA/crypto returns and retirement tax rate (Retirement params), marginal rate and money market fund yield `ut_yield_pct` (Investments, 7% until entered), RA refund headroom and refund rate (RA tax summary), and TFSA room this tax year.
+In the Financial Summary card, `compareDestinations` (`src/calc/compare.js`) values one amount `A` after `n` years (1–30) in six places, after tax, in future rand, using only assumptions other tabs own: bond rate and balance (Debt), fund/TFSA/RA/crypto returns and retirement tax rate (Retirement params), marginal rate and money market fund yield `ut_yield_pct` (Investments, 7% until entered), RA refund headroom and refund rate (RA tax summary), and TFSA room this tax year.
 
 ```
 bond          = A × (1 + bondRate/1200)^(12n)                    (omitted when no bond balance or rate)
@@ -201,7 +178,7 @@ annual return = (value / A)^(1/n) − 1
 TFSA room     = max(0, min(R 46,000 − this tax year's TFSA contributions, R 500,000 − lifetime))
 ```
 
-Rows are sorted by value. Flags carry what the number hides: guaranteed vs assumed return, RA locked until 55, refund or "no refund: over this year's limit", TFSA room, CGT on sale, interest taxed yearly / cash within days, volatility. The amount defaults to the allocation remainder (or R 10,000). It ranks the user's own assumptions and says it is not advice; it has no inputs of its own besides amount and horizon, and saves nothing.
+Rows are sorted by value. Flags carry what the number hides: guaranteed vs assumed return, RA locked until 55, refund or "no refund: over this year's limit", TFSA room, CGT on sale, interest taxed yearly / cash within days, volatility. The amount defaults to R 10,000. It ranks the user's own assumptions and says it is not advice; it has no inputs of its own besides amount and horizon, and saves nothing.
 
 ---
 
@@ -773,8 +750,8 @@ savings rate          = saved / ra_annual_remuneration × 100      (none without
 | R2 | Current Net, Future Net, and Monthly Savings Target recalculate whenever any input changes. |
 | R3 | Future Net only includes future costs whose date is on or before the selected target date. |
 | R4 | Monthly savings target uses `ceil(days / 30)` months, minimum 1 month. |
-| R5 | Monthly allocation percentages must sum to ≤ 100%; at least one must be > 0%. |
-| R6 | Available money for allocation must exceed the monthly savings target. |
+| R5 | *(Removed with the Monthly Money Allocation, §1.5.)* |
+| R6 | *(Removed with the Monthly Money Allocation, §1.5.)* |
 | R7 | Investment annualized return uses true cash-flow-weighted XIRR over actual contribution dates (falls back to weighted-average-period CAGR if XIRR fails to converge). |
 | R8 | Investment benchmark is 6% p.a. compounded daily from each transaction date to today. |
 | R9 | Annualized return displays "N/A" when years held ≤ 0.1 or data is insufficient. |
@@ -785,7 +762,7 @@ savings rate          = saved / ra_annual_remuneration × 100      (none without
 | R13 | If effective repayment ≤ one month's interest, the loan will never be paid off ("Never"). |
 | R14 | XIRR uses Newton-Raphson with ≤ 20 iterations, convergence at |Δrate| < 0.0001 or |XNPV| < 1. |
 | R15 | History is grouped by calendar year, sorted ascending, with a totals row. |
-| R16 | All calculations update in real time on any data change (no manual "calculate" step required, except for monthly allocation which is triggered explicitly). |
+| R16 | All calculations update in real time on any data change (no manual "calculate" step required). |
 | R17 | RA tax year runs 1 March → 28/29 February; bucketing label is `YYYY/YY` (e.g. `2026/27`). |
 | R18 | RA per-tax-year deductible is capped at `MIN(R 430,000, 27.5% × remuneration)` (R 430,000 when remuneration is unknown); a warning shows when any year exceeds it. The cap and percentage live only in `src/calc/sa-tax.js`. |
 | R19 | RA Summary shows the current-tax-year refund both on actual contributions to date and projected to 28/29 February (typical monthly × months remaining), plus headroom under the limit. With remuneration the refund uses the SARS brackets; without, the flat refund rate. |
@@ -806,7 +783,7 @@ savings rate          = saved / ra_annual_remuneration × 100      (none without
 | R34 | *(Superseded by R38.)* The Retirement tab previously rendered two stacked-bar "Retirement at a glance" charts (Age 55 / Age D / Retirement age) and an auto-PMT year-by-year timeline; both were replaced by the single interactive scenario timeline in R38. |
 | R35 | *(Replaced by R44.)* Formerly: a header KPI strip showed four read-only figures above the tab bar — Net savings now, Net savings on the selected date, Portfolio value (sum of the three Investments current values), and Debt-free by (projected payoff month, or `Never`; `—`, like the Debt results card, while the balance, repayment or next payment date is missing, so no stale projection stays on screen). These are mirrors of values the tabs already compute; the strip introduces no calculations of its own and updates on the same triggers as its source tab. |
 | R36 | A header save-status chip aggregates the state of all auto-save POSTs: `Saving…` while any save is in flight, `All changes saved` after the last in-flight save succeeds, `⚠ Save failed — Retry` on any error. A failure indication persists until a successful save, so a silent failed write cannot go unnoticed, and clicking the chip re-sends every save that failed since its last success (`retryFailedSaves`). Auto-save is the only save model: no per-tab Save buttons and no header Refresh button. The chip is a real `<button>` inside a wrapping `role="status"` / `aria-live="polite"` span. **Saves never cross data modes:** the sample-data toggle first dismisses the undo toast, sends every pending debounced save in the current mode (`flushPendingSaves`) and waits for all saves in flight; it refuses to switch while any save has failed (chip: `⚠ Save failed — Retry before switching data`); it drops saves while the new mode loads. Every Import CSV… also dismisses the undo toast, and an Undo clicked after the mode changed does nothing. Start-up and the toggle share `loadAll()`, which rejects when any dataset fails to load (loaders never keep the previous mode's data). A failed toggle reverts the flag and reloads the original mode; if that reload also fails, all saves are blocked and the chip reads `⚠ Data failed to load — reload the page`. |
-| R37 | Allocation validation failures (R5/R6) are presented inline in the budget summary card, not as blocking browser alerts. |
+| R37 | *(Removed with the Monthly Money Allocation, §1.5.)* |
 | R38 | The Retirement tab renders one interactive scenario timeline (`snapshot.scenario`, from `buildRetirementScenarioTimeline`; §5.5a) below the Snapshot card, replacing the older chart cards. It walks the projection month-by-month from today and samples per integer age over `[min(55, retirement_age), life_expectancy]`, with a vertical line at the retirement age. Two stacked-area charts: monthly net income by source (RA annuity / RA savings-pot / Dutch pension / user capital drawdown) and available capital by pool (discretionary / TFSA / crypto / RA lump + one-offs / annuitised RA pot). A user-entered `ret_scenario_monthly_drawdown` (persisted, private) replaces the automatic PMT: from the retirement age it is drawn **proportionally** across the liquid pools, capped so capital never goes negative. RA annuitises at `max(retirement_age, 55)` (full commutation below the R360k de minimis; sub-R150k residual commutes to liquid capital mid-retirement). All ticked optional-scenario boxes (fund inclusion, max TFSA, extra RA, savings-pot, house, inheritance, bond, Dutch) fold into the projection. Respects the real-terms toggle (R26) and re-renders on the same triggers as Card 0 (R28). |
 | R40 | The Budget tab lists debts, provisions and future costs in one **Commitments** ledger (Type chip · Description · Amount · Due · delete). Every row carries `data-id` (the item id). Debt rows have no editable due date. Filter chips (All / Debts / Provisions / Future costs, with counts, `aria-pressed`) narrow the table; the chosen filter is remembered per browser in `localStorage` only, not in config. The footer shows the total for the current filter, plus per-kind subtotals on All. The table is built on the shared ledger component (`createLedger`, `src/lib/ledger.js`). A quick-add field parses one line with `parseQuickAdd`, built on `parseQuickAddTokens` (kind keyword `debt`/`provision`, else future cost; `YYYY-MM-DD` or `<month> YYYY` date; first amount `parseAmount` accepts, a bare year only as a last resort; the rest is the description) and adds the row on Enter only when both a description and an amount were found. Enter on an empty quick-add field adds a blank Future cost row. There are no "+ Add" buttons. |
 | R39 | Sample data mode is announced by a header pill ("Sample data") and a full-width amber banner under the header with a **Switch to my data** button. File paths are not shown in tab toolbars; they appear only as a muted footnote inside the per-tab `⋯` overflow menu, next to **Import CSV…** (Investments, Debt, RA, Retirement; Budget has no import and no menu). Explanatory help text (e.g. the CGT note) lives in toggle popovers built on one shared helper (`src/lib/popover.js`): a real `<button>` with `aria-expanded`, closing on Escape and outside click. |
@@ -814,7 +791,7 @@ savings rate          = saved / ra_annual_remuneration × 100      (none without
 | R42 | The Retirement tab has a **Pin scenario** button above the results that saves the current params as a scenario (max 3) in the private config key `ret_scenarios` (array of `{ id, label, params }`, `params` = only the keys that differ from the defaults; not in `PUBLIC_PARAMS`). A Current card and one card per scenario show net monthly income at 55 and at the Dutch-pension age and capital at retirement, recalculated live from `calculateRetirementSnapshot` and following the real-terms toggle. Each scenario card has an editable label, **Apply** (loads the params into the sidebar, undoable via the undo toast) and **Remove** (undoable). |
 | R43 | Retirement sidebar assumptions people vary most (retirement age, life expectancy, lump-sum drawdown return, withdrawal rate, tax rate, CPI, per-fund returns, offshore %, ZAR depreciation, extra RA monthly amount) each have a range slider under the input, paired by `attachSlider` (`src/lib/slider.js`). The input remains the source of truth: dragging writes it and fires its `input` event (same save and re-render path as typing); typing and programmatic sets (Apply, Undo, Import, config load) move the slider. Values outside the slider's range stay valid in the input. Ranges are listed in functional §5.2. |
 | R44 | The **Overview** tab is first and selected on load; there is no header KPI strip. It shows net worth (§6a.2: investments, RA, optional home and optional Budget provisions, less the bond; never Budget savings or debts) with a "Balances used" list giving each balance's age (amber when older than 45 days or undated), the mix under four lenses with optional targets and drift (§6a.3), ranked next steps with their working and a link to the fixing tab (§6a.4), retirement income vs a target with three levers (§6a.5), and the savings rate (§6a.6). It never repeats a figure another tab shows. Its own keys are `networth_home_value`, `overview_target_monthly_income` and `mix_target_*` (private); lens, include-home and include-provisions are per-browser `localStorage` conveniences. |
-| R45 | The Budget allocation card has a **Compare where money goes** disclosure (§1.5a) that ranks bond / RA / TFSA / ETF / crypto by after-tax value for an amount (default: the allocation remainder, else R 10,000) and a 1–30 year horizon, reading every assumption live from the tab that owns it and naming each source. It adds no assumption inputs, saves nothing and states it is not advice. |
+| R45 | The Budget tab's Financial Summary card has a **Compare where money goes** disclosure (§1.5a) that ranks bond / RA / TFSA / ETF / crypto by after-tax value for an amount (default R 10,000) and a 1–30 year horizon, reading every assumption live from the tab that owns it and naming each source. It adds no assumption inputs, saves nothing and states it is not advice. |
 | R46 | Balances record when they were entered: the 4th column of the Investments and RA `current_value` rows and of the Budget `savings` row, and the private key `current_balance_asof` for the bond. Editing a value sets today's date. Files without dates load unchanged and round-trip byte-for-byte. |
 | R47 | The CGT annual exclusion (R 50,000 from 2026/27), the 40% inclusion rate and the TFSA annual (R 46,000) and lifetime (R 500,000) caps are defined once in `src/calc/sa-tax.js`; the Investments CGT estimate, bar and help text, the Retirement constants, the Overview and the comparison all use them. |
 | R48 | Opening the page with `?sample` starts it in sample-data mode before anything loads (functional §8). |
@@ -830,7 +807,7 @@ Live data lives under `db/`:
 
 - `db/transactions/{budget,ra,investments,debt}.csv` — date-stamped rows and `current_value` snapshots. All gitignored.
 - `db/config.public.json` — generic modelling assumptions (return rates, CPI, withdrawal rate, etc.). Tracked in git.
-- `db/config.private.json` — personal data (DOB, balances) and personal assumptions (tax rates, scenario toggles). Gitignored. Values are scalars except `ret_scenarios`, an array of pinned retirement scenarios (§5.5b). Private keys added for the Overview (2026-11): `networth_home_value`, `overview_target_monthly_income`, `mix_target_cash`, `mix_target_funds`, `mix_target_ra`, `mix_target_crypto` (§6a) and `current_balance_asof` (R46). Private keys added in the 2026-10 UX redesign: `budget_min_buffer` (§1.6), `budget_alloc_available`, `budget_alloc_mortgage_pct`, `budget_alloc_etf_pct` (§1.5) and `ret_scenarios` (§5.5b); for the Unit Trust card (2026-12): `ut_yield_pct` and `ut_other_interest_annual` (§2.2a); none of them is in `PUBLIC_PARAMS`.
+- `db/config.private.json` — personal data (DOB, balances) and personal assumptions (tax rates, scenario toggles). Gitignored. Values are scalars except `ret_scenarios`, an array of pinned retirement scenarios (§5.5b). Private keys added for the Overview (2026-11): `networth_home_value`, `overview_target_monthly_income`, `mix_target_cash`, `mix_target_funds`, `mix_target_ra`, `mix_target_crypto` (§6a) and `current_balance_asof` (R46). Private keys added in the 2026-10 UX redesign: `budget_min_buffer` (§1.6), `budget_alloc_available`, `budget_alloc_mortgage_pct`, `budget_alloc_etf_pct` (§1.5; no longer used since 2026-12) and `ret_scenarios` (§5.5b); for the Unit Trust card (2026-12): `ut_yield_pct` and `ut_other_interest_annual` (§2.2a); none of them is in `PUBLIC_PARAMS`.
 
 Test mode mirrors the same layout under `db/test/`. Sample seed data lives under `db/examples/`.
 

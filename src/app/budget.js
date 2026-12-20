@@ -1,8 +1,6 @@
-// Budget tab: inputs, summary card, monthly allocation, timeline chart.
+// Budget tab: inputs, summary card, timeline chart.
 import {
     calculateBudgetSummary as _calculateBudgetSummary,
-    calculateMonthlyAllocation as _calcMonthlyAllocation,
-    balanceAllocation,
     parseBudgetCSV as _parseBudgetCSV,
     generateBudgetCSV as _generateBudgetCSV,
     isPastDue,
@@ -45,24 +43,6 @@ const futureDateInput = document.getElementById('future-date');
 // budgetData array holding each commitment kind.
 const KIND_LIST = { debt: 'debts', provision: 'provisions', futureCost: 'futureCosts' };
 const listOf = (kind) => budgetData[KIND_LIST[kind]];
-
-const availableMoneyInput = document.getElementById('available-money');
-let availableMoney = '';
-const refreshAvailableMoney = bindAmountInput(availableMoneyInput, {
-    get: () => availableMoney,
-    set: (v) => {
-        availableMoney = v === null ? '' : v;
-        if (v === null) {
-            if ('budget_alloc_available' in getConfigMap()) unsetConfig('budget_alloc_available');
-        } else {
-            setConfig('budget_alloc_available', v);
-        }
-        renderAllocation();
-    },
-});
-const mortgagePercentageInput = document.getElementById('mortgage-percentage');
-const eftPercentageInput = document.getElementById('eft-percentage');
-const cryptoPercentageInput = document.getElementById('crypto-percentage');
 
 // Current savings is a formatted amount field; the stored value stays a number.
 const refreshSavings = bindAmountInput(savingsInput, {
@@ -157,7 +137,6 @@ function revealCommitmentRow(id) {
     ledger.reveal(id);
 }
 
-let currentMonthlySavingsTarget = 0;
 let lastRunway = null; // the runway chart's last result (lowest point, buffer rate, …)
 
 const calculateAndDisplaySummary = () => {
@@ -181,9 +160,6 @@ const calculateAndDisplaySummary = () => {
     document.getElementById('future-net-amount').textContent = formatCurrency(r.futureNetAmount);
     document.getElementById('future-net-amount').style.color = r.futureNetAmount >= 0 ? '#4f46e5' : '#ef4444';
 
-
-    currentMonthlySavingsTarget = r.monthlySavingsTarget;
-    renderAllocation();
 
     try {
         const plannedInput = document.getElementById('budget-timeline-planned-savings');
@@ -225,51 +201,11 @@ const calculateAndDisplaySummary = () => {
     }
 };
 
-const ALLOC_LABELS = { mortgage: 'Mortgage', eft: 'ETF' };
-const fmtPct = (n) => String(n);
-
-// Live allocation (UX-3.1). Reads the amount and the two editable
-// percentages, derives Crypto, and redraws the stacked bar and amounts.
-const renderAllocation = () => {
-    const available = Number.isFinite(parseFloat(availableMoney)) ? parseFloat(availableMoney) : 0;
-    const savingsTarget = currentMonthlySavingsTarget || 0;
-    const short = available < savingsTarget;
-    const r = _calcMonthlyAllocation(
-        short ? savingsTarget : available, savingsTarget,
-        parseFloat(mortgagePercentageInput.value) || 0,
-        parseFloat(eftPercentageInput.value) || 0,
-        parseFloat(cryptoPercentageInput.value) || 0,
-    );
-    const base = short ? savingsTarget : available;
-    const pct = (amount) => `${base > 0 ? Math.max(0, (amount / base) * 100) : 0}%`;
-    const set = (id, text) => { document.getElementById(id).textContent = text; };
-    set('allocation-savings', formatCurrency(savingsTarget));
-    set('allocation-mortgage', formatCurrency(r.mortgageAmount));
-    set('allocation-eft', formatCurrency(r.eftAmount));
-    set('allocation-crypto', formatCurrency(r.cryptoAmount));
-    document.getElementById('allocation-bar-savings').style.width = pct(savingsTarget);
-    document.getElementById('allocation-bar-mortgage').style.width = pct(r.mortgageAmount);
-    document.getElementById('allocation-bar-eft').style.width = pct(r.eftAmount);
-    document.getElementById('allocation-bar-crypto').style.width = pct(r.cryptoAmount);
-    const leftoverRow = document.getElementById('allocation-leftover-row');
-    const hasLeftover = Math.abs(r.leftover) >= 0.005;
-    leftoverRow.classList.toggle('hidden', !hasLeftover);
-    if (hasLeftover) set('allocation-leftover', formatCurrency(r.leftover));
-    const note = document.getElementById('allocation-note');
-    note.classList.toggle('hidden', !short);
-    note.textContent = short
-        ? `Available money is ${formatCurrency(savingsTarget - available)} short of the required savings.`
-        : '';
-    allocationRemainder = short ? 0 : Math.max(0, available - savingsTarget);
-    renderCompare();
-};
-
 // ---- Compare where money goes ------------------------------------------------
 // Ranks bond / RA / TFSA / ETF / crypto for one amount after tax, using the
 // assumptions the other tabs already hold (read live, never duplicated as
-// inputs here). The amount defaults to this month's allocation remainder.
-let allocationRemainder = 0;
-let compareAmount; // undefined = follow the remainder
+// inputs here). The amount defaults to R 10,000.
+let compareAmount; // undefined = use the default
 const compareAmountInput = document.getElementById('compare-amount');
 const compareYearsInput = document.getElementById('compare-years');
 const refreshCompareAmount = compareAmountInput
@@ -326,7 +262,7 @@ function renderCompare() {
     if (!list || !compareYearsInput) return;
     const years = Number(compareYearsInput.value) || 10;
     document.getElementById('compare-years-label').textContent = `${years} year${years === 1 ? '' : 's'}`;
-    const fallback = allocationRemainder > 0 ? Math.round(allocationRemainder) : 10_000;
+    const fallback = 10_000;
     if (compareAmountInput) compareAmountInput.placeholder = fmtZARWhole(fallback).replace('R ', '');
     const amount = Number.isFinite(compareAmount) && compareAmount > 0 ? compareAmount : fallback;
     const a = compareAssumptions(todayISO());
@@ -380,42 +316,6 @@ function renderCompare() {
         `After tax, in future rand; the dark tick marks the amount put in. Uses ${bond}; returns ETF ${a.discretionaryReturnPct}%, TFSA ${a.tfsaReturnPct}%, RA ${a.raReturnPct}%, crypto ${a.cryptoReturnPct}%, money market ${a.moneyMarketYieldPct}% (Investments) and retirement tax ${a.retirementTaxPct}% (Retirement); marginal rate ${a.marginalRatePct}% (Investments); RA refund room ${fmtZARWhole(a.raHeadroom)} (RA). The TFSA part above this year's room and all ETF/crypto gains pay CGT on sale, money market interest is taxed as income each year, assuming this year's exclusion is already used. It compares your own assumptions; it is not advice.`;
 }
 if (compareYearsInput) compareYearsInput.addEventListener('input', renderCompare);
-
-const allocationHint = document.getElementById('allocation-hint');
-const persistAllocation = () => {
-    setConfig('budget_alloc_mortgage_pct', parseFloat(mortgagePercentageInput.value) || 0);
-    setConfig('budget_alloc_etf_pct', parseFloat(eftPercentageInput.value) || 0);
-};
-// Applies balanceAllocation to the inputs. The edited field is only rewritten
-// when it was clamped, so typing "3." is never disturbed.
-const syncAllocationInputs = (changedField) => {
-    const typed = {
-        mortgage: parseFloat(mortgagePercentageInput.value) || 0,
-        eft: parseFloat(eftPercentageInput.value) || 0,
-    };
-    const r = balanceAllocation(typed, changedField);
-    const other = changedField === 'eft' ? 'mortgage' : 'eft';
-    const inputs = { mortgage: mortgagePercentageInput, eft: eftPercentageInput };
-    const reduced = r[other] !== typed[other];
-    if (reduced) inputs[other].value = fmtPct(r[other]);
-    if (r[changedField] !== typed[changedField]) inputs[changedField].value = fmtPct(r[changedField]);
-    cryptoPercentageInput.value = fmtPct(r.crypto);
-    allocationHint.classList.toggle('hidden', !reduced);
-    allocationHint.textContent = reduced
-        ? `${ALLOC_LABELS[other]} reduced to ${fmtPct(r[other])}% so the total stays at 100%.`
-        : '';
-    return r;
-};
-mortgagePercentageInput.addEventListener('input', () => {
-    syncAllocationInputs('mortgage');
-    persistAllocation();
-    renderAllocation();
-});
-eftPercentageInput.addEventListener('input', () => {
-    syncAllocationInputs('eft');
-    persistAllocation();
-    renderAllocation();
-});
 
 // Type change: move the row to the other array, keeping id/description/amount.
 // A debt has no due date, so moving a dated row to Debt drops the date and
@@ -627,7 +527,7 @@ const readConfigAmount = (key) => {
     return v === null ? undefined : v;
 };
 
-// Prefill the planned-savings, minimum-buffer and allocation inputs from
+// Prefill the planned-savings and minimum-buffer inputs from
 // config.private.json. Must run after loadConfigFromServer and before the
 // first chart render.
 const applyBudgetConfig = () => {
@@ -639,19 +539,6 @@ const applyBudgetConfig = () => {
         minBuffer = readConfigAmount('budget_min_buffer');
         refreshMinBuffer();
     }
-    // Live allocation inputs (UX-3.1). Missing keys keep the 50 / 50 defaults.
-    const avail = readConfigAmount('budget_alloc_available');
-    availableMoney = avail === undefined ? '' : avail;
-    refreshAvailableMoney();
-    const savedPct = (key, fallback) => {
-        const n = parseFloat(getConfigMap()[key]);
-        return Number.isFinite(n) ? n : fallback;
-    };
-    mortgagePercentageInput.value = String(savedPct('budget_alloc_mortgage_pct', 50));
-    eftPercentageInput.value = String(savedPct('budget_alloc_etf_pct', 50));
-    syncAllocationInputs('mortgage');
-    allocationHint.classList.add('hidden');
-    renderAllocation();
 };
 
 const parseBudgetCSV = (text) => _parseBudgetCSV(text);

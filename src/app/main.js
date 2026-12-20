@@ -91,7 +91,7 @@ const loadAll = async () => {
     } catch (err) {
         failures.push(err);
     }
-    applyBudgetConfig();                    // prefill planned savings, buffer, allocation
+    applyBudgetConfig();                    // prefill planned savings, buffer
     const results = await Promise.allSettled([
         loadBudgetCSVFromServer(),
         loadInvestmentCSVFromServer(),

@@ -8,8 +8,6 @@ import {
     parseQuickAdd,
     summariseCommitments,
     COMMITMENT_KINDS,
-    calculateMonthlyAllocation,
-    balanceAllocation,
     calculateInvestmentPerformance,
     monthlyInterestFactor,
     simulateDebt,
@@ -132,77 +130,6 @@ describe('calculateBudgetSummary', () => {
         expect(result.totalDebts).toBe(0);
         expect(result.totalProvisions).toBe(0);
         expect(result.currentNetAmount).toBe(0);
-    });
-});
-
-describe('calculateMonthlyAllocation', () => {
-    it('splits available money into buckets correctly', () => {
-        const result = calculateMonthlyAllocation(10000, 2000, 30, 20, 10);
-        expect(result.remainingMoney).toBe(8000);
-        expect(result.mortgageAmount).toBe(2400);
-        expect(result.eftAmount).toBe(1600);
-        expect(result.cryptoAmount).toBe(800);
-        expect(result.totalAllocated).toBe(6800);
-        expect(result.leftover).toBe(3200);
-    });
-
-    it('passes the full amount through when savings target is zero', () => {
-        const result = calculateMonthlyAllocation(5000, 0, 50, 0, 0);
-        expect(result.remainingMoney).toBe(5000);
-        expect(result.mortgageAmount).toBe(2500);
-        expect(result.eftAmount).toBe(0);
-        expect(result.cryptoAmount).toBe(0);
-    });
-
-    it('returns zero leftover when percentages sum to 100', () => {
-        const result = calculateMonthlyAllocation(10000, 0, 40, 40, 20);
-        expect(result.leftover).toBeCloseTo(0, 5);
-    });
-
-    it('correctly handles fractional percentages', () => {
-        const result = calculateMonthlyAllocation(1000, 0, 33.33, 33.33, 33.34);
-        expect(result.totalAllocated).toBeCloseTo(1000, 2);
-    });
-});
-
-describe('balanceAllocation', () => {
-    it('sets crypto to the remainder', () => {
-        expect(balanceAllocation({ mortgage: 50, eft: 30 }, 'mortgage')).toEqual({ mortgage: 50, eft: 30, crypto: 20 });
-    });
-
-    it('reduces ETF when a mortgage edit pushes the total over 100', () => {
-        expect(balanceAllocation({ mortgage: 80, eft: 50 }, 'mortgage')).toEqual({ mortgage: 80, eft: 20, crypto: 0 });
-    });
-
-    it('reduces mortgage when an ETF edit pushes the total over 100', () => {
-        expect(balanceAllocation({ mortgage: 70, eft: 60 }, 'eft')).toEqual({ mortgage: 40, eft: 60, crypto: 0 });
-    });
-
-    it('clamps each field to [0, 100]', () => {
-        expect(balanceAllocation({ mortgage: 150, eft: 50 }, 'mortgage')).toEqual({ mortgage: 100, eft: 0, crypto: 0 });
-        expect(balanceAllocation({ mortgage: -5, eft: 20 }, 'mortgage')).toEqual({ mortgage: 0, eft: 20, crypto: 80 });
-        expect(balanceAllocation({ mortgage: 10, eft: 250 }, 'eft')).toEqual({ mortgage: 0, eft: 100, crypto: 0 });
-    });
-
-    it('rounds to 0.1 without float drift', () => {
-        expect(balanceAllocation({ mortgage: 33.33, eft: 33.33 }, 'mortgage')).toEqual({ mortgage: 33.3, eft: 33.3, crypto: 33.4 });
-        expect(balanceAllocation({ mortgage: 0.1, eft: 0.2 }, 'eft')).toEqual({ mortgage: 0.1, eft: 0.2, crypto: 99.7 });
-    });
-
-    it('treats non-numeric input as 0', () => {
-        expect(balanceAllocation({ mortgage: NaN, eft: undefined }, 'mortgage')).toEqual({ mortgage: 0, eft: 0, crypto: 100 });
-    });
-
-    it('always sums to 100', () => {
-        for (const field of ['mortgage', 'eft']) {
-            for (const m of [0, 12.34, 33.33, 50, 99.9, 100, 140]) {
-                for (const e of [0, 0.7, 33.33, 66.6, 100, 180]) {
-                    const r = balanceAllocation({ mortgage: m, eft: e }, field);
-                    expect(Math.round((r.mortgage + r.eft + r.crypto) * 10)).toBe(1000);
-                    expect(r.crypto).toBeGreaterThanOrEqual(0);
-                }
-            }
-        }
     });
 });
 
@@ -678,7 +605,6 @@ describe('smoke', () => {
     it('imports all functions', () => {
         expect(typeof getUpcoming25th).toBe('function');
         expect(typeof calculateBudgetSummary).toBe('function');
-        expect(typeof calculateMonthlyAllocation).toBe('function');
         expect(typeof calculateInvestmentPerformance).toBe('function');
         expect(typeof monthlyInterestFactor).toBe('function');
         expect(typeof simulateDebt).toBe('function');
