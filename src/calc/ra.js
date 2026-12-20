@@ -296,3 +296,23 @@ export function calculateRaTaxSummary({ transactions, remuneration = 0, refundRa
         overLimitYears,
     };
 }
+
+// Refund-limit bar on the RA tab: how much of this tax year's deduction limit
+// is used (actual), where the regular debit order takes it by end February
+// (projected), what is left, and the status that colours the bar. Above the
+// limit, contributions earn no refund this year (the excess carries forward).
+export function raLimitProgress({ actual, projected, limit }) {
+    const lim = Math.max(0, Number(limit) || 0);
+    const a = Math.max(0, Number(actual) || 0);
+    const p = Math.max(a, Number(projected) || 0);
+    if (lim === 0) return { pctActual: 0, pctProjected: 0, remaining: 0, over: 0, status: 'ok' };
+    const pct = (v) => Math.min(100, (v / lim) * 100);
+    const status = p > lim ? 'over' : p >= lim * 0.8 ? 'near' : 'ok';
+    return {
+        pctActual: pct(a),
+        pctProjected: pct(p),
+        remaining: Math.max(0, lim - a),
+        over: Math.max(0, a - lim),
+        status,
+    };
+}

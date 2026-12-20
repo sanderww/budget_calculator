@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import {
     incomeTax, marginalRate, raDeductionLimit, raRefund, RA_DEDUCTION_CAP,
     calculateRaTaxSummary, typicalMonthlyContribution, remainingContributionMonths,
-    calculateRaProjection, RETIREMENT_CONSTANTS,
+    calculateRaProjection, RETIREMENT_CONSTANTS, raLimitProgress,
 } from '../src/calculations.js';
 
 // Sample-shaped contributions (not real data): R50k lump, then R20k a month.
@@ -151,5 +151,39 @@ describe('calculateRaProjection with remuneration', () => {
         expect(rows[0].deductible).toBeCloseTo(396_000, 6);
         expect(rows[0].capHit).toBe(true);
         expect(rows[0].refund).toBeCloseTo(396_000 * 0.41, 2);
+    });
+});
+
+describe('raLimitProgress (refund-limit bar)', () => {
+    it('splits the bar into contributed and still-to-come', () => {
+        const p = raLimitProgress({ actual: 170_000, projected: 230_000, limit: 430_000 });
+        expect(p.pctActual).toBeCloseTo(39.53, 2);
+        expect(p.pctProjected).toBeCloseTo(53.49, 2);
+        expect(p.remaining).toBe(260_000);
+        expect(p.status).toBe('ok');
+    });
+
+    it('warns from 80% of the limit, counting the projection', () => {
+        expect(raLimitProgress({ actual: 300_000, projected: 350_000, limit: 430_000 }).status).toBe('near');
+    });
+
+    it('caps the bar at 100% and reports the excess once over the limit', () => {
+        const p = raLimitProgress({ actual: 450_000, projected: 450_000, limit: 430_000 });
+        expect(p.pctActual).toBe(100);
+        expect(p.pctProjected).toBe(100);
+        expect(p.remaining).toBe(0);
+        expect(p.over).toBe(20_000);
+        expect(p.status).toBe('over');
+    });
+
+    it('treats a projection past the limit as over', () => {
+        const p = raLimitProgress({ actual: 400_000, projected: 440_000, limit: 430_000 });
+        expect(p.status).toBe('over');
+        expect(p.remaining).toBe(30_000);
+    });
+
+    it('handles a zero limit and missing values', () => {
+        const p = raLimitProgress({ actual: undefined, projected: undefined, limit: 0 });
+        expect(p).toMatchObject({ pctActual: 0, pctProjected: 0, remaining: 0, over: 0, status: 'ok' });
     });
 });

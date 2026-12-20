@@ -5,6 +5,7 @@ import {
     parseRaCSV as _parseRaCSV,
     generateRaTransactionsCSV as _generateRaTransactionsCSV,
     calculateRaTaxSummary,
+    raLimitProgress,
     RA_DEDUCTION_CAP,
     RA_DEDUCTION_PCT,
 } from '../calculations.js';
@@ -122,6 +123,7 @@ function renderRaSummary() {
             ? `${RA_DEDUCTION_PCT}% of remuneration (below the ${raFmtZARShort(RA_DEDUCTION_CAP)} cap)`
             : `${raFmtZARShort(RA_DEDUCTION_CAP)} cap (below ${RA_DEDUCTION_PCT}% of remuneration)`)
         : `${raFmtZARShort(RA_DEDUCTION_CAP)} cap only — enter remuneration to apply the ${RA_DEDUCTION_PCT}% limit`;
+    renderRaLimitBar(tax);
     $('ra-current-year-refund').textContent = raFmtZARShort(tax.refundToDate);
     $('ra-projected-refund').textContent = raFmtZARShort(tax.refundProjected);
     $('ra-projected-note').textContent = tax.monthsRemaining > 0
@@ -137,6 +139,36 @@ function renderRaSummary() {
         : `flat ${raParams.tax_refund_rate_pct}% of the deductible amount`;
     $('ra-cap-warning').classList.toggle('hidden', tax.overLimitYears.length === 0);
     updateRaPerformanceDisplay();
+}
+
+// Refund-limit bar: this tax year's contributions against the deduction
+// limit; the lighter segment is what the regular debit order adds by end
+// February. Amber from 80% (projected), red once the projection passes it.
+const LIMIT_BAR_COLOURS = {
+    ok: ['bg-emerald-500', 'bg-emerald-200'],
+    near: ['bg-amber-500', 'bg-amber-200'],
+    over: ['bg-red-500', 'bg-red-200'],
+};
+function renderRaLimitBar(tax) {
+    const $ = (id) => document.getElementById(id);
+    if (!$('ra-limit-bar')) return;
+    const p = raLimitProgress(tax);
+    const [solid, light] = LIMIT_BAR_COLOURS[p.status];
+    const actualEl = $('ra-limit-bar-actual');
+    const projEl = $('ra-limit-bar-projected');
+    actualEl.style.width = `${p.pctActual.toFixed(1)}%`;
+    actualEl.className = `absolute inset-y-0 left-0 ${solid} rounded-full transition-all`;
+    projEl.style.width = `${p.pctProjected.toFixed(1)}%`;
+    projEl.className = `absolute inset-y-0 left-0 ${light} rounded-full transition-all`;
+    $('ra-limit-bar').setAttribute('aria-valuenow', p.pctActual.toFixed(1));
+    $('ra-limit-used').textContent = raFmtZARShort(tax.actual);
+    $('ra-limit-total').textContent = raFmtZARShort(tax.limit);
+    $('ra-limit-pct').textContent = tax.projected > tax.actual
+        ? `${p.pctActual.toFixed(0)}% · ${p.pctProjected.toFixed(0)}% by Feb`
+        : `${p.pctActual.toFixed(0)}% used`;
+    $('ra-limit-remaining').textContent = p.over > 0
+        ? `${raFmtZARShort(p.over)} over`
+        : `${raFmtZARShort(p.remaining)} left`;
 }
 
 // ---- Contributions ledger (UX-4.4) ------------------------------------------

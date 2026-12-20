@@ -770,6 +770,20 @@
                                     <input type="number" id="ra-refund-rate" class="input-field text-sm font-bold" min="0" max="100" step="0.1" value="41">
                                     <div class="text-xs text-slate-500 mt-2">Deduction limit (<span id="ra-tax-year">—</span>): <span id="ra-deduction-limit" class="font-medium text-slate-700">R 0</span></div>
                                     <div id="ra-limit-note" class="text-[10px] text-slate-400"></div>
+                                    <div class="mt-2">
+                                        <div class="flex justify-between text-xs text-slate-500">
+                                            <span>Refund limit used</span>
+                                            <span><span id="ra-limit-used" class="font-medium text-slate-700">R 0</span> / <span id="ra-limit-total">R 0</span></span>
+                                        </div>
+                                        <div id="ra-limit-bar" class="relative w-full bg-slate-200 rounded-full h-1.5 mt-1.5 overflow-hidden" role="progressbar" aria-label="RA refund limit used this tax year" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                                            <div id="ra-limit-bar-projected" class="absolute inset-y-0 left-0 bg-emerald-200 rounded-full transition-all" style="width: 0%"></div>
+                                            <div id="ra-limit-bar-actual" class="absolute inset-y-0 left-0 bg-emerald-500 rounded-full transition-all" style="width: 0%"></div>
+                                        </div>
+                                        <div class="flex justify-between text-[11px] text-slate-400 mt-1">
+                                            <span id="ra-limit-pct">0% used</span>
+                                            <span id="ra-limit-remaining">R 0 left</span>
+                                        </div>
+                                    </div>
                                     <div class="flex justify-between items-end mt-2 gap-2">
                                         <div>
                                             <div class="text-xs text-slate-500">Refund to date</div>

@@ -483,6 +483,20 @@ The bracket method prices a deduction that crosses into a lower bracket correctl
 
 Each contribution is bucketed into the SA tax year of its date. If any tax year's bucketed total exceeds the **deduction limit** (§4.2), the RA Summary surfaces an "over the deduction limit in some year — excess carries forward" amber pill. No per-year breakdown is rendered.
 
+### 4.4a Refund-limit progress bar
+
+The RA Summary's tax column shows a progress bar of this tax year's contributions against the deduction limit (§4.2), like the TFSA lifetime bar. `raLimitProgress({ actual, projected, limit })` (pure, `src/calc/ra.js`) returns:
+
+```
+pctActual    = MIN(100, Actual this tax year / Limit × 100)
+pctProjected = MIN(100, MAX(Actual, Projected total) / Limit × 100)
+remaining    = MAX(0, Limit − Actual)
+over         = MAX(0, Actual − Limit)
+status       = 'over' if Projected > Limit, 'near' if Projected ≥ 80% of Limit, else 'ok'
+```
+
+A limit of 0 gives an empty bar. Contributions above the limit earn no refund in that tax year (the excess carries forward). Rules checked against the SARS Budget 2026 FAQ and the ITR12 guide (Dec 2026): from 1 March 2026 (2027 year of assessment) the cap is R 430,000 (was R 350,000) and the 27.5% stays. SARS applies the limit to the **combined** pension, provident and RA contributions, so any employer-fund contributions also use up this room; the app counts only the RA contributions entered here.
+
 ### 4.5 Performance Metrics
 
 The RA Summary card mirrors the Investments tab's per-fund performance layout, taking the user-entered **Current fund value** and the contribution history and computing:
@@ -796,6 +810,7 @@ savings rate          = saved / ra_annual_remuneration × 100      (none without
 | R47 | The CGT annual exclusion (R 50,000 from 2026/27), the 40% inclusion rate and the TFSA annual (R 46,000) and lifetime (R 500,000) caps are defined once in `src/calc/sa-tax.js`; the Investments CGT estimate, bar and help text, the Retirement constants, the Overview and the comparison all use them. |
 | R48 | Opening the page with `?sample` starts it in sample-data mode before anything loads (functional §8). |
 | R49 | The **Unit Trust** (money market) account's growth is interest income: its card shows interest earned, interest this tax year against the shared R 23,800 interest exemption, and interest tax at the marginal rate — never CGT. Reinvested interest never counts as invested. It counts as cash (within days, taxable, rand) on the Overview, has its own History column and comparison row, and is not part of the Retirement projection (§2.2a). Its private config keys are `ut_yield_pct` and `ut_other_interest_annual`. |
+| R50 | The RA tab shows a refund-limit progress bar (§4.4a): this tax year's contributions against the deduction limit, with a lighter segment for the projected debit orders to end February. Green below 80% of the limit (projected), amber from 80%, red once the projection passes the limit. |
 
 ---
 
