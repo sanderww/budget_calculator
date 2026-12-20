@@ -71,11 +71,12 @@ afterEach(() => {
 });
 
 describe('Runway timeline', () => {
-    it('puts the timeline card first on the Budget tab, above the ledger', () => {
+    it('puts the timeline card last on the Budget tab, below the ledger', () => {
         const content = $('budget-content');
         const cards = [...content.querySelectorAll('.card')];
-        expect(cards[0].id).toBe('budget-timeline-card');
-        expect(cards.findIndex(c => c.id === 'commitments-card')).toBeGreaterThan(0);
+        const timelineIdx = cards.findIndex(c => c.id === 'budget-timeline-card');
+        expect(timelineIdx).toBe(cards.length - 1);
+        expect(cards.findIndex(c => c.id === 'commitments-card')).toBeLessThan(timelineIdx);
     });
 
     it('passes a fixed horizon (≥ 12 months) separate from the target date', () => {

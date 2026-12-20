@@ -109,7 +109,7 @@ The table is built on the shared ledger component `createLedger` (`src/lib/ledge
 
 ### 1.5 Financial Summary
 
-Right-column sidebar card, beside the Commitments ledger (below the timeline card). Calculated in real time whenever any input changes. Displays only three values plus the future-date picker. The Monthly Money Allocation controls (§1.6) live as a compact subsection inside this same card, below the three values.
+Right-column sidebar card, beside the Commitments ledger (above the timeline card). Calculated in real time whenever any input changes. Displays only three values plus the future-date picker. The Monthly Money Allocation controls (§1.6) live as a compact subsection inside this same card, below the three values.
 
 - **Current Savings** — the savings input value (R), formatted.
 - **Net savings now** = Current Savings − Total Debts − Total Provisions
@@ -152,7 +152,7 @@ Compact subsection inside the right-column Financial Summary card (no longer a s
 
 ### 1.7 Timeline Overview Chart (runway)
 
-Full-width card at the **top** of the budget tab (`#budget-timeline-card`), above the Current Savings / Commitments column and the Financial Summary column. Rendered with ApexCharts loaded from CDN. Refreshes whenever the budget summary recalculates (savings input, commitment edits, target-date change from the date input or the slider, planned-savings or buffer edits, data load).
+Full-width card at the **bottom** of the budget tab (`#budget-timeline-card`), below the Current Savings / Commitments column and the Financial Summary column. The read-outs and inputs carry labels only, with no explanatory helper text under them. Rendered with ApexCharts loaded from CDN. Refreshes whenever the budget summary recalculates (savings input, commitment edits, target-date change from the date input or the slider, planned-savings or buffer edits, data load).
 
 **Time window** (see core-requirements §1.6 for the formulas):
 - X-axis runs from `today` to the **horizon**: the later of (target date, latest dated future cost) + 3 months, and at least 12 months from today. The target date is the §1.5 future-date picker.
